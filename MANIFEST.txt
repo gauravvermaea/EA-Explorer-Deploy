@@ -6,7 +6,7 @@ a72571b1419d6614  .gitignore
 e3b0c44298fc1c14  .nojekyll
 de81fc41bf25802c  AGENTS.md
 6633d79aaf844196  CLAUDE.md
-b42b796c14aa5b71  README.md
+2307eac60608e09b  README.md
 09b6aa9a02e9a3da  compose/README.md
 5035fe6587586d77  compose/jenkins/README.md
 2e06c8592c53d5c2  compose/key-mode/README.md
@@ -158,7 +158,7 @@ b7711cbc5035fb23  eaxpy.py
 2fc771473807c449  guides/jenkins.md
 ad30b2adf2a5ab45  guides/passwords.md
 da808942e50531df  guides/testing.md
-956a969e79281b2d  index.html
+10af378114892e0a  index.html
 3de4fd4e5d40c358  install.sh
 3e16901375b8a1e4  library/templates/own/README.md
 2e8cb0a0ccafefca  library/templates/togaf/.gitignore

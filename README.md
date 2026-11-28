@@ -12,6 +12,11 @@ here is made from the code repository's release, and the images are published fr
 | **The website**: how to use it, the books, every guide | https://gauravvermaea.github.io/EA-Explorer/ |
 | **The images** | GitHub's registry: `ghcr.io/gauravvermaea/eaexplorer-<image>:14.5.0` ([which images, and what we changed](guides/images.md)) |
 
+**Just trying it on this computer?** Download the basic install and run it, no questions:
+[for Windows](https://gauravvermaea.github.io/EA-Explorer-Deploy/downloads/ea-explorer-basic.cmd) (double-click it) or
+[for Linux or macOS](https://gauravvermaea.github.io/EA-Explorer-Deploy/downloads/ea-explorer-basic.sh) (`bash ea-explorer-basic.sh`).
+It installs Docker if it is missing, starts EA Explorer at https://localhost, shows the passwords and opens your browser.
+
 ## Three ways to deploy
 
 1. **The deploy page** (most people): it asks where (this machine, a remote server, AWS, Azure, DigitalOcean), from

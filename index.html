@@ -45,6 +45,9 @@
   pre { background:var(--code); color:#e2e8f0; padding:14px; border-radius:8px; overflow:auto; max-height:480px; font-size:12.5px; }
   .note { background:var(--warn-soft); color:var(--warn); border-radius:8px; padding:10px 12px; margin:10px 0; font-size:14px; }
   ul.check { padding-left:20px; } ul.check li { margin:3px 0; }
+  header p.quick { margin-top:12px; display:flex; flex-wrap:wrap; align-items:center; gap:8px; color:var(--ink); }
+  header p.quick span { color:var(--muted); font-size:13px; flex-basis:100%; }
+  header a.button { color:#fff; }
   footer { color:var(--muted); font-size:13px; text-align:center; padding:20px; }
 </style>
 </head>
@@ -55,6 +58,10 @@
      it writes holds a password. <a href="https://github.com/gauravvermaea/EA-Explorer-Deploy">The deploy repository</a> ·
      <a href="https://gauravvermaea.github.io/EA-Explorer/">How to use EA Explorer (the website)</a> ·
      <a href="https://github.com/gauravvermaea/EA-Explorer">The code</a></p>
+  <p class="quick"><b>Just want to try it on this computer?</b>
+     <a class="button primary" href="downloads/ea-explorer-basic.cmd" download>Basic install for Windows</a>
+     <a class="button primary" href="downloads/ea-explorer-basic.sh" download>Basic install for Linux or macOS</a>
+     <span>No questions: it installs what is missing, starts EA Explorer at https://localhost, shows the passwords and opens your browser.</span></p>
 </header>
 <nav class="tabs" id="tabs" role="tablist"></nav>
 <main id="main"></main>
@@ -116,7 +123,7 @@ const F = {
 
   kind: { label: "What kind of installation?", type: "choice",
     choices: [["laptop", "Laptop: one person or a demo (simple passwords, sample data)"], ["server", "Server: a team (strong passwords, HTTPS)"]] },
-  hostname: { label: "The address people will open", type: "text", show: () => A.kind === "server", hint: "e.g. ea.example.org: point its DNS record (and reports. and docs.) at the server." },
+  hostname: { label: "The address people will open", type: "text", show: () => A.kind === "server", hint: "A name, not an IP address: EA Explorer is at https://&lt;name&gt;, Reports at https://reports.&lt;name&gt; and Documents at https://docs.&lt;name&gt;, so all three need DNS records pointing at the server, and the certificate covers all three. An IP address cannot carry reports. and docs. in front. A test server with only an IP: use a free wildcard name such as <code>203-0-113-10.sslip.io</code> for 203.0.113.10 (all three work with no DNS set up). For real use, your own domain, e.g. <code>ea.example.org</code>." },
   http_port: { label: "HTTP port", type: "text" }, https_port: { label: "HTTPS port", type: "text" },
   install_docker: { label: "Install Docker when it is missing (Linux)?", type: "choice", show: () => A.server_os !== "mac" && !serverWin(),
     choices: [["yes", "Yes (Docker's own installer)"], ["no", "No: stop and say so"]] },
