@@ -7,9 +7,9 @@ here is made from the code repository's release, and the images are published fr
 | | |
 |---|---|
 | **Run it** (you are here) | https://github.com/gauravvermaea/EA-Explorer-Deploy |
-| **The deploy page**: answer a few questions, get your own script | https://gauravvermaea.github.io/EA-Explorer-Deploy/ |
+| **The deploy page**: answer a few questions, get your own script (this repository's website, [index.html](index.html)) | https://gauravvermaea.github.io/EA-Explorer-Deploy/ |
 | **The code**: source, issues, contributing, the full documentation | https://github.com/gauravvermaea/EA-Explorer |
-| **The website** | https://gauravvermaea.github.io/EA-Explorer/ |
+| **The website**: how to use it, the books, every guide | https://gauravvermaea.github.io/EA-Explorer/ |
 | **The images** | GitHub's registry: `ghcr.io/gauravvermaea/eaexplorer-<image>:14.5.0` ([which images, and what we changed](guides/images.md)) |
 
 ## Three ways to deploy
@@ -23,7 +23,8 @@ here is made from the code repository's release, and the images are published fr
    git clone https://github.com/gauravvermaea/EA-Explorer-Deploy.git ea-explorer && cd ea-explorer
    ./install.sh laptop          # or: ./install.sh server
    ```
-   Windows: `.\eax init laptop`, `.\eax images pull`, `.\eax up --wait-all` (guides/deploy.md).
+   Windows (Docker Desktop, PowerShell): `.\eax.cmd init laptop`, then `.\eax.cmd images pull`, then
+   `.\eax.cmd up --wait-all` ([guides/deploy.md](guides/deploy.md)).
 3. **Plain Docker Compose**, for advanced users: the folders in [compose/](compose/), one for each way of running it.
 
 ## After it is up
@@ -34,7 +35,9 @@ here is made from the code repository's release, and the images are published fr
 | Test it | `./eax.sh test smoke` (minutes), `./eax.sh test full` (everything, with backups and DR; hours) |
 | Jenkins (to run everything from a browser) | `./eax.sh jenkins up` ([guides/jenkins.md](guides/jenkins.md)) |
 | Backups, DR, restores | [guides/backups-and-dr.md](guides/backups-and-dr.md) |
+| Update to a newer release | `git pull`, `./eax.sh backup before-update`, `./eax.sh images pull`, `./eax.sh up --wait-all` ([guides/deploy.md](guides/deploy.md#updating-to-a-newer-release)) |
 | Every command | `./eax.sh help` |
+| How to use EA Explorer, the books and every guide | the website: https://gauravvermaea.github.io/EA-Explorer/ |
 | eax in a container (this machine needs only Docker; a last resort) | `./eax <command>`, `./eax shell` |
 
 **The TOGAF templates** are loaded by each organisation from its own copy: download them from
