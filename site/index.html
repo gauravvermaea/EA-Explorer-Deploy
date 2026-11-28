@@ -1,0 +1,537 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EA Explorer 14.5.0: deploy, test, back up and recover</title>
+<!-- The deploy page (Release 14.8, D974, D977): made by EA Explorer's tools/deploy_repo.py (deploy/repo/site/index.html
+     there). One file, no other files, no network calls: it asks, then writes a script for you to download and run. A
+     browser page cannot start programs, open SSH or write files, so the script does the work. It never holds a
+     password: the scripts ask for what they need when they run, or read it from the installation. -->
+<style>
+  :root { --ink:#1d2433; --muted:#5b6475; --line:#d9dee7; --bg:#f6f7fa; --card:#fff; --accent:#0b6e4f; --accent-soft:#e3f2ed;
+          --warn:#8a5a00; --warn-soft:#fff4d6; --code:#0f172a; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color:var(--ink); background:var(--bg); }
+  header { background:var(--card); border-bottom:1px solid var(--line); padding:18px 28px; }
+  header h1 { margin:0; font-size:20px; } header p { margin:4px 0 0; color:var(--muted); }
+  header a { color:var(--accent); }
+  nav.tabs { display:flex; flex-wrap:wrap; gap:4px; padding:12px 28px 0; background:var(--card); border-bottom:1px solid var(--line); }
+  nav.tabs button { border:1px solid transparent; border-bottom:none; background:none; padding:9px 14px; border-radius:8px 8px 0 0;
+                    font:inherit; color:var(--muted); cursor:pointer; }
+  nav.tabs button[aria-selected="true"] { background:var(--bg); border-color:var(--line); color:var(--ink); font-weight:600; }
+  main { max-width:980px; margin:0 auto; padding:22px 28px 60px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:20px 22px; margin-bottom:16px; }
+  .steps { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:14px; }
+  .steps span { font-size:13px; padding:3px 10px; border-radius:999px; background:#eceff4; color:var(--muted); }
+  .steps span.on { background:var(--accent); color:#fff; } .steps span.done { background:var(--accent-soft); color:var(--accent); }
+  h2 { margin:0 0 4px; font-size:18px; } .lead { color:var(--muted); margin:0 0 16px; }
+  .field { margin:0 0 14px; } .field > label { display:block; font-weight:600; margin-bottom:4px; }
+  .field .hint { color:var(--muted); font-size:13px; margin-top:3px; }
+  input[type=text], input[type=number], select { width:100%; max-width:520px; padding:8px 10px; border:1px solid var(--line);
+                    border-radius:8px; font:inherit; background:#fff; }
+  .choices { display:flex; flex-wrap:wrap; gap:8px; }
+  .choices label { border:1px solid var(--line); border-radius:8px; padding:8px 12px; cursor:pointer; background:#fff; font-weight:400; }
+  .choices label:has(input:checked) { border-color:var(--accent); background:var(--accent-soft); }
+  .choices input { margin-right:6px; }
+  .nav { display:flex; gap:10px; margin-top:18px; }
+  button.primary, button.secondary { font:inherit; border-radius:8px; padding:9px 16px; cursor:pointer; }
+  button.primary { background:var(--accent); color:#fff; border:1px solid var(--accent); }
+  button.secondary { background:#fff; color:var(--ink); border:1px solid var(--line); }
+  pre { background:var(--code); color:#e2e8f0; padding:14px; border-radius:8px; overflow:auto; max-height:480px; font-size:12.5px; }
+  .note { background:var(--warn-soft); color:var(--warn); border-radius:8px; padding:10px 12px; margin:10px 0; font-size:14px; }
+  ul.check { padding-left:20px; } ul.check li { margin:3px 0; }
+  footer { color:var(--muted); font-size:13px; text-align:center; padding:20px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>EA Explorer 14.5.0: deploy, test, back up and recover</h1>
+  <p>Answer the questions; get a script made for your case; run it. Nothing you type leaves this page, and no script
+     it writes holds a password. <a href="https://github.com/gauravvermaea/EA-Explorer-Deploy">The deploy repository</a> ·
+     <a href="https://github.com/gauravvermaea/EA-Explorer">The code</a> · <a href="https://github.com/gauravvermaea/EA-Explorer-Deploy/blob/main/guides/images.md">The images</a></p>
+</header>
+<nav class="tabs" id="tabs" role="tablist"></nav>
+<main id="main"></main>
+<footer>EA Explorer is open source (AGPL-3.0). This page runs only in your browser.</footer>
+
+<script>
+"use strict";
+const VERSION = "14.5.0", DEPLOY_REPO = "https://github.com/gauravvermaea/EA-Explorer-Deploy", REGISTRY = "ghcr.io/gauravvermaea/eaexplorer-";
+
+// ---------------------------------------------------------------- the answers, shared by every tab
+const A = { where: "local", from_os: "linux", server_os: "ubuntu", ssh_host: "", ssh_user: "ubuntu", ssh_port: "22",
+  ssh_key: "~/.ssh/id_ed25519", folder: "", ref: "main", runner: "eax",
+  jenkins_url: "http://127.0.0.1:8088", jenkins_user: "admin",
+  kind: "server", hostname: "", http_port: "80", https_port: "443", install_docker: "yes",
+  data_root: "", backup_dir: "", import_dir: "", export_dir: "", packs_dir: "", auth: "password", passwords: "generated",
+  db: "containers", db_host: "", db_port: "5432", db_admin: "eax_admin",
+  reports: "on", documents: "on", library: "on", drawio: "on", jenkins: "no",
+  cloud_name: "ea-explorer", region: "", size: "", cloud_db: "no", ssh_pub: "~/.ssh/id_ed25519.pub",
+  test: "smoke", backup_kind: "infrastructure", backup_tag: "manual", model: "", project: "", copy_to: "",
+  dr_folder: "", temp_folder: "", drill_smoke: "yes", pack_folder: "", pack_from: "",
+  restore_kind: "infrastructure", restore_name: "latest", restore_what: "full", restore_file: "", restore_mode: "new",
+  new_name: "", installation: "" };
+
+const isWin = () => A.from_os === "windows";
+const remote = () => A.where !== "local";
+const cloud = () => ["aws", "azure", "do"].includes(A.where);
+const defFolder = () => (A.where === "local" && isWin()) ? "C:\\EA-Explorer" : (remote() ? "/opt/ea-explorer" : "~/ea-explorer");
+const folder = () => A.folder || defFolder();
+
+// ---------------------------------------------------------------- the questions
+const F = {
+  where: { label: "Where is EA Explorer (or where will it be)?", type: "choice",
+    choices: [["local", "This machine"], ["ssh", "A remote server (over SSH)"], ["aws", "AWS (a new server)"], ["azure", "Azure (a new server)"], ["do", "DigitalOcean droplet (new)"]] },
+  from_os: { label: "Which operating system will run the script?", type: "choice", hint: "The computer you are at now.",
+    choices: [["linux", "Linux"], ["mac", "macOS"], ["windows", "Windows"]] },
+  server_os: { label: "The server's operating system", type: "choice", show: () => remote() || !isWin(),
+    choices: [["ubuntu", "Ubuntu"], ["debian", "Debian"], ["rhel", "RHEL / Rocky / Alma"], ["amazon", "Amazon Linux"], ["mac", "macOS"]] },
+  ssh_host: { label: "The server's address (name or IP)", type: "text", show: () => A.where === "ssh", hint: "For a new cloud server the script finds it." },
+  ssh_user: { label: "The user to sign in as over SSH", type: "text", show: remote, hint: "One that may use Docker (in the docker group) or sudo." },
+  ssh_port: { label: "SSH port", type: "text", show: remote },
+  ssh_key: { label: "Your SSH private key file (its path on this computer)", type: "text", show: remote, hint: "Only the path goes in the script, never the key. Windows: C:\\Users\\you\\.ssh\\id_ed25519" },
+  folder: { label: "EA Explorer's folder", type: "text", placeholder: () => defFolder(), hint: "Where the deploy repository is (or will be) on the machine." },
+  ref: { label: "The release", type: "text", hint: `main is the newest (${VERSION}); a tag such as v${VERSION} keeps to one release.` },
+  runner: { label: "Run it with", type: "choice", hint: "Jenkins keeps a history of every run; eax in a container needs only Docker on the machine (a last resort).",
+    choices: [["eax", "eax"], ["jenkins", "Jenkins (its pipeline)"], ["container", "eax in its container"]] },
+  jenkins_url: { label: "Jenkins' address, as the machine sees it", type: "text", show: () => A.runner === "jenkins" },
+  jenkins_user: { label: "Your Jenkins user", type: "text", show: () => A.runner === "jenkins", hint: "The script asks for your Jenkins API token when it runs (never stored)." },
+
+  kind: { label: "What kind of installation?", type: "choice",
+    choices: [["laptop", "Laptop: one person or a demo (simple passwords, sample data)"], ["server", "Server: a team (strong passwords, HTTPS)"]] },
+  hostname: { label: "The address people will open", type: "text", show: () => A.kind === "server", hint: "e.g. ea.example.org: point its DNS record (and reports. and docs.) at the server." },
+  http_port: { label: "HTTP port", type: "text" }, https_port: { label: "HTTPS port", type: "text" },
+  install_docker: { label: "Install Docker when it is missing (Linux)?", type: "choice", show: () => A.server_os !== "mac" && !(A.where === "local" && isWin()),
+    choices: [["yes", "Yes (Docker's own installer)"], ["no", "No: stop and say so"]] },
+  data_root: { label: "Base folder for all the data (a mount point)", type: "text", hint: "Empty: Docker volumes (laptop) or /srv/eax (server). Mount a disk or a share here first." },
+  backup_dir: { label: "Backups folder", type: "text", hint: "Empty: under the base folder. A network share or a cloud file share mounted on the machine keeps backups off it." },
+  import_dir: { label: "Import folder", type: "text", hint: "Empty: the default." }, export_dir: { label: "Export folder", type: "text", hint: "Empty: the default." },
+  packs_dir: { label: "Extra industry packs folder", type: "text", hint: "Empty: none." },
+  auth: { label: "How the services sign in to each other", type: "choice",
+    choices: [["password", "Password mode"], ["certificate", "Key mode (certificates)"]] },
+  passwords: { label: "The admin password", type: "choice",
+    choices: [["generated", "Made strong and random (shown once at the end)"], ["set", "Set by me when the script runs"]] },
+  db: { label: "The database", type: "choice",
+    choices: [["containers", "In the containers (simplest)"], ["existing", "An existing PostgreSQL server"], ["rds", "AWS RDS for PostgreSQL"], ["azuredb", "Azure Database for PostgreSQL"], ["dodb", "DigitalOcean Managed PostgreSQL"]] },
+  db_host: { label: "The database server's address", type: "text", show: () => A.db !== "containers" && !(A.cloud_db === "yes" && cloud()) },
+  db_port: { label: "Its port", type: "text", show: () => A.db !== "containers" },
+  db_admin: { label: "The admin login EA Explorer uses there", type: "text", show: () => A.db !== "containers", hint: "Your DBA makes it once with deploy/external-db/prepare.sql (the script says how)." },
+  reports: { label: "Reports (Superset)", type: "choice", choices: [["on", "On"], ["off", "Off"]] },
+  documents: { label: "Documents (Mayan)", type: "choice", choices: [["on", "On"], ["off", "Off"]] },
+  library: { label: "The Enterprise library", type: "choice", choices: [["on", "On"], ["off", "Off"]] },
+  drawio: { label: "draw.io (drawn views)", type: "choice", choices: [["on", "On"], ["off", "Off"]] },
+  jenkins: { label: "Jenkins", type: "choice", choices: [["no", "Not now"], ["yes", "Yes, start it"]] },
+  cloud_name: { label: "A name for the new server", type: "text", show: cloud },
+  region: { label: "Region", type: "text", show: cloud, placeholder: () => ({ aws: "eu-west-1", azure: "southafricanorth", do: "lon1" })[A.where] || "" },
+  size: { label: "Size", type: "text", show: cloud, placeholder: () => ({ aws: "t3.xlarge", azure: "Standard_D4s_v5", do: "s-4vcpu-16gb" })[A.where] || "", hint: "16 GB of memory or more." },
+  ssh_pub: { label: "Your SSH public key file (put on the new server)", type: "text", show: cloud },
+  cloud_db: { label: "Also make a managed PostgreSQL in the same cloud?", type: "choice", show: cloud, choices: [["no", "No: the database in the containers"], ["yes", "Yes"]] },
+
+  test: { label: "Which test?", type: "choice",
+    choices: [["smoke", "Smoke (minutes)"], ["full", "Full: everything, with backups and DR (hours)"], ["backup-cases", "Backup and restore cases"], ["backup-restore", "Whole-installation backup and restore (locks people out)"], ["commands", "Every safe eax command"]] },
+  backup_kind: { label: "What to back up", type: "choice",
+    choices: [["infrastructure", "The whole installation (infrastructure)"], ["application", "Every model and project (application)"], ["model", "One model"], ["project", "One project"]] },
+  backup_tag: { label: "A tag, to find it by", type: "text" },
+  model: { label: "The model's name", type: "text", show: () => A.backup_kind === "model" || A.restore_kind === "model" },
+  project: { label: "The project's name", type: "text", show: () => A.backup_kind === "project" || A.restore_kind === "project" },
+  copy_to: { label: "Copy the backup off the machine, to (optional)", type: "text", hint: "A folder on this computer (it is fetched over SSH), or user@host:/path. Empty: it stays on the machine." },
+  dr_folder: { label: "A new, empty folder for the DR copy", type: "text", placeholder: () => remote() ? "/srv/ea-dr/drill" : "~/ea-dr/drill" },
+  temp_folder: { label: "A temporary folder", type: "text", placeholder: () => remote() ? "/srv/ea-dr/temp" : "~/ea-dr/temp" },
+  drill_smoke: { label: "Run the smoke test on the DR copy?", type: "choice", choices: [["yes", "Yes"], ["no", "No"]] },
+  pack_folder: { label: "Where the DR pack is written (on the machine; new or empty, outside EA Explorer's folder)", type: "text", placeholder: () => "/srv/ea-dr-pack-" + new Date().toISOString().slice(0, 10) },
+  pack_from: { label: "Where the DR pack is now", type: "text", hint: "A folder on this computer (copied to the new machine over SSH) or already on the new machine." },
+  restore_kind: { label: "What to restore", type: "choice",
+    choices: [["infrastructure", "The whole installation"], ["application", "Every model and project (an application backup)"], ["model", "One model"], ["project", "One project"]] },
+  restore_name: { label: "Which backup", type: "text", hint: "Its name, its tag, or latest. eax backups lists them." },
+  restore_what: { label: "Restore what", type: "choice", show: () => A.restore_kind === "infrastructure",
+    choices: [["full", "Everything"], ["app+data", "The settings, the databases and the documents"], ["db", "The databases"], ["files", "The document files"], ["app", "The settings file"]] },
+  restore_file: { label: "The backup file", type: "text", show: () => ["model", "project"].includes(A.restore_kind), hint: "eax backups and eax check-backup <run> list the files." },
+  restore_mode: { label: "Restore it", type: "choice", show: () => ["model", "project"].includes(A.restore_kind), choices: [["new", "As a new one (the original stays)"], ["over", "Over itself (it goes back to the backup)"]] },
+  new_name: { label: "The new one's name", type: "text", show: () => ["model", "project"].includes(A.restore_kind) && A.restore_mode === "new" },
+  installation: { label: "The installation's name (Jenkins asks it to confirm a restore)", type: "text", show: () => A.runner === "jenkins" },
+};
+
+const WHERE = ["where", "from_os", "server_os", "ssh_host", "ssh_user", "ssh_port", "ssh_key", "folder"];
+const TABS = [
+  { id: "new", title: "1. New deployment", lead: "A new installation: the script checks the machine, installs what is missing, gets the deploy repository, makes the settings, pulls the images and starts EA Explorer.",
+    steps: [["Where", ["where", "from_os", "server_os", "ssh_host", "ssh_user", "ssh_port", "ssh_key", "folder", "ref"]],
+            ["New server", ["cloud_name", "region", "size", "ssh_pub", "cloud_db"], cloud],
+            ["The installation", ["kind", "hostname", "http_port", "https_port", "install_docker"]],
+            ["Mount points", ["data_root", "backup_dir", "import_dir", "export_dir", "packs_dir"]],
+            ["Security", ["auth", "passwords"]],
+            ["Database", ["db", "db_host", "db_port", "db_admin"]],
+            ["What to switch on", ["reports", "documents", "library", "drawio", "jenkins"]]], make: makeNew },
+  { id: "test", title: "2. Test a deployment", lead: "Runs EA Explorer's tests on an installation, with eax or through Jenkins.",
+    steps: [["Where", WHERE], ["How", ["runner", "jenkins_url", "jenkins_user", "test"]]], make: makeTest },
+  { id: "backup", title: "3. Back up", lead: "An infrastructure backup, an application backup, or one model or project; checked, and copied off the machine if you want.",
+    steps: [["Where", WHERE], ["What", ["runner", "jenkins_url", "jenkins_user", "backup_kind", "backup_tag", "model", "project", "copy_to"]]], make: makeBackup },
+  { id: "drill", title: "4. Test DR", lead: "The automated restore drill: a backup, the installation shut down, a copy rebuilt from it in another folder, restored, signed in to and compared. Your installation stays stopped while the DR copy runs (they share the ports).",
+    steps: [["Where", WHERE], ["The drill", ["dr_folder", "temp_folder", "drill_smoke"]]], make: makeDrill },
+  { id: "drpack", title: "5. Do DR (make a DR pack)", lead: "A DR pack: a backup, the settings, EA Explorer's folder and the DR tool, with checksums and a fingerprint. Keep it off the machine: it holds every password and all the data.",
+    steps: [["Where", WHERE], ["The pack", ["runner", "jenkins_url", "jenkins_user", "pack_folder", "copy_to"]]], make: makePack },
+  { id: "recover", title: "6. Recover from DR", lead: "EA Explorer rebuilt on a new machine from a DR pack: the pack checked, the same release installed, everything restored and compared with the pack's fingerprint, then the smoke test.",
+    steps: [["The new machine", ["where", "from_os", "server_os", "ssh_host", "ssh_user", "ssh_port", "ssh_key", "folder", "install_docker"]], ["The pack", ["pack_from"]]], make: makeRecover },
+  { id: "restore", title: "7. Restore", lead: "Put an installation, the application, or one model or project back from a backup. A backup of the current state is taken first.",
+    steps: [["Where", WHERE], ["What", ["runner", "jenkins_url", "jenkins_user", "installation", "restore_kind", "restore_name", "restore_what", "model", "project", "restore_file", "restore_mode", "new_name"]]], make: makeRestore },
+];
+
+// ---------------------------------------------------------------- the page
+let tab = TABS[0], step = 0;
+const $ = (s, r = document) => r.querySelector(s);
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+
+function steps() { return tab.steps.filter((s) => !s[2] || s[2]()); }
+
+function render() {
+  $("#tabs").innerHTML = TABS.map((t) => `<button role="tab" aria-selected="${t === tab}" data-tab="${t.id}">${esc(t.title)}</button>`).join("");
+  const st = steps(), last = step >= st.length;
+  const bar = st.map((s, i) => `<span class="${i === step ? "on" : i < step ? "done" : ""}">${esc(s[0])}</span>`).join("") +
+    `<span class="${last ? "on" : ""}">Your script</span>`;
+  let body;
+  if (last) {
+    const s = tab.make();
+    const name = `ea-explorer-${tab.id}.${isWin() ? "ps1" : "sh"}`;
+    body = `<h2>Your script</h2><p class="lead">Read it, then run it on ${isWin() ? "Windows (PowerShell)" : "this computer"}:
+      <code>${isWin() ? ".\\" + name : "bash " + name}</code>.</p>
+      ${s.notes.map((n) => `<div class="note">${esc(n)}</div>`).join("")}
+      <h3>What it will do</h3><ul class="check">${s.plan.map((p) => `<li>${esc(p)}</li>`).join("")}</ul>
+      <div class="nav"><button class="primary" id="dl">Download ${esc(name)}</button><button class="secondary" id="copy">Copy</button>
+      <button class="secondary" id="back">Back</button></div><pre id="script">${esc(s.text)}</pre>`;
+    $("#main").innerHTML = `<div class="card"><div class="steps">${bar}</div>${body}</div>`;
+    $("#dl").onclick = () => download(name, s.text);
+    $("#copy").onclick = () => navigator.clipboard && navigator.clipboard.writeText(s.text);
+    $("#back").onclick = () => { step -= 1; render(); };
+  } else {
+    const [title, keys] = st[step];
+    const fields = keys.filter((k) => !F[k].show || F[k].show()).map(fieldHtml).join("");
+    body = `<h2>${esc(title)}</h2>${step === 0 ? `<p class="lead">${esc(tab.lead)}</p>` : ""}${fields}
+      <div class="nav">${step > 0 ? '<button class="secondary" id="back">Back</button>' : ""}
+      <button class="primary" id="next">${step === st.length - 1 ? "Write my script" : "Next"}</button></div>`;
+    $("#main").innerHTML = `<div class="card"><div class="steps">${bar}</div>${body}</div>`;
+    $("#main").querySelectorAll("[data-k]").forEach((el) => el.addEventListener("change", (e) => {
+      A[el.dataset.k] = el.type === "radio" ? el.value : el.value.trim(); render();
+    }));
+    if ($("#back")) $("#back").onclick = () => { step -= 1; render(); };
+    $("#next").onclick = () => { step += 1; render(); window.scrollTo(0, 0); };
+  }
+  $("#tabs").querySelectorAll("button").forEach((b) => b.onclick = () => { tab = TABS.find((t) => t.id === b.dataset.tab); step = 0; render(); });
+}
+
+function fieldHtml(k) {
+  const f = F[k];
+  const hint = f.hint ? `<div class="hint">${esc(f.hint)}</div>` : "";
+  if (f.type === "choice") {
+    return `<div class="field"><label>${esc(f.label)}</label><div class="choices">${f.choices.map(([v, l]) =>
+      `<label><input type="radio" name="${k}" value="${esc(v)}" data-k="${k}" ${A[k] === v ? "checked" : ""}>${esc(l)}</label>`).join("")}</div>${hint}</div>`;
+  }
+  const ph = typeof f.placeholder === "function" ? f.placeholder() : (f.placeholder || "");
+  return `<div class="field"><label for="f_${k}">${esc(f.label)}</label><input type="text" id="f_${k}" data-k="${k}" value="${esc(A[k])}" placeholder="${esc(ph)}">${hint}</div>`;
+}
+
+function download(name, text) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([text], { type: "text/plain" }));
+  a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+// ---------------------------------------------------------------- writing the scripts
+// q(): a value quoted for bash; pq(): for PowerShell
+const q = (s) => "'" + String(s).replace(/'/g, "'\\''") + "'";
+const pq = (s) => "'" + String(s).replace(/'/g, "''") + "'";
+const val = (k) => A[k] || (F[k] && typeof F[k].placeholder === "function" ? F[k].placeholder() : "");
+
+function header(title, plan) {
+  const when = new Date().toISOString().slice(0, 16).replace("T", " ");
+  const lines = [`EA Explorer ${VERSION}: ${title}`, `Written by the deploy page on ${when} UTC. It holds no password.`, "", "What it does:", ...plan.map((p) => "  - " + p)];
+  return lines.map((l) => (l ? "# " + l : "#")).join("\n");
+}
+
+// The common part of every bash script: run on the machine itself, or over SSH
+function shCommon() {
+  const r = remote();
+  return `set -euo pipefail
+FOLDER=${q(folder())}
+${r ? `HOST=${q(A.ssh_host || "")}
+SSH_USER=${q(A.ssh_user)}
+SSH_PORT=${q(A.ssh_port || "22")}
+SSH_KEY=${q(A.ssh_key)}
+SSH_KEY="\${SSH_KEY/#\\~/$HOME}"
+ssh_opts=(-i "$SSH_KEY" -p "$SSH_PORT" -o StrictHostKeyChecking=accept-new -o ServerAliveInterval=30)
+# on(): a command on the server, its output here
+on() { ssh "\${ssh_opts[@]}" -t "$SSH_USER@$HOST" "$@"; }
+on_quiet() { ssh "\${ssh_opts[@]}" "$SSH_USER@$HOST" "$@"; }` : `on() { bash -c "$*"; }
+on_quiet() { bash -c "$*"; }`}
+step() { printf '\\n\\033[36m== %s\\033[0m\\n' "$*"; }
+stop() { printf '\\033[31mSTOPPED: %s\\033[0m\\n' "$*"; exit 1; }
+${A.runner === "container" ? `EAX="./eax"` : `EAX="bash ./eax.sh"`}
+# eax(): one eax command in EA Explorer's folder on the machine
+eax() { on "cd $FOLDER && $EAX $*"; }
+`;
+}
+
+function psCommon() {
+  return `$ErrorActionPreference = "Stop"
+$Folder = ${pq(folder())}
+${remote() ? `$HostName = ${pq(A.ssh_host || "")}
+$SshUser = ${pq(A.ssh_user)}
+$SshPort = ${pq(A.ssh_port || "22")}
+$SshKey = ${pq(A.ssh_key)}
+function On([string]$Command) { & ssh -i $SshKey -p $SshPort -o StrictHostKeyChecking=accept-new -t "$SshUser@$HostName" $Command; if ($LASTEXITCODE -ne 0) { throw "Failed on the server: $Command" } }
+function Eax([string]$Words) { On "cd $Folder && bash ./eax.sh $Words" }` :
+`function Eax([string]$Words) { Push-Location $Folder; try { & .\\eax.ps1 @($Words -split ' '); if ($LASTEXITCODE -ne 0) { throw "eax $Words failed" } } finally { Pop-Location } }`}
+function Step([string]$Text) { Write-Host ""; Write-Host "== $Text" -ForegroundColor Cyan }
+`;
+}
+
+// Jenkins: a pipeline started over its API, on the machine (the token asked for here, passed on standard input)
+function shJenkins(job, params) {
+  const p = Object.entries(params).map(([k, v]) => `--data-urlencode ${q(k + "=" + v)}`).join(" ");
+  return `read -r -s -p "Your Jenkins API token (Jenkins > your name > Security > API token): " TOKEN; echo
+printf '%s\\n' "$TOKEN" | on_quiet "read -r T; curl -fsS -X POST -u ${A.jenkins_user}:\\"\\$T\\" ${A.jenkins_url}/job/eax/job/${job}/buildWithParameters ${p.replace(/"/g, '\\"')} && echo 'Started: ${A.jenkins_url}/job/eax/job/${job}/'"
+unset TOKEN
+echo "Follow it in Jenkins (an SSH tunnel reaches it: ssh -L 8088:127.0.0.1:8088 ${remote() ? "$SSH_USER@$HOST" : "localhost"})."`;
+}
+
+function eaxOrJenkins(sh, cmd, job, params) {
+  return A.runner === "jenkins" ? shJenkins(job, params) : `eax ${cmd}`;
+}
+
+// ---------------------------------------------------------------- 1. a new deployment
+function makeNew() {
+  const plan = [], notes = [];
+  if (cloud()) plan.push(`Create a server in ${({ aws: "AWS", azure: "Azure", do: "DigitalOcean" })[A.where]} (${val("region")}, ${val("size")}), with Docker, ports 22, 80 and 443 open${A.cloud_db === "yes" ? ", and a managed PostgreSQL" : ""}`);
+  plan.push(remote() ? `Connect to ${cloud() ? "the new server" : A.ssh_host} over SSH as ${A.ssh_user}` : "Work on this machine");
+  plan.push("Check Docker and Compose" + (A.install_docker === "yes" ? ", installing Docker when it is missing" : ""), "Check disk, memory and the ports");
+  plan.push(`Get the deploy repository (${A.ref}) into ${folder()}`, `Make the settings (${A.kind}${A.kind === "server" ? ", strong random passwords" : ""}), with your mount points and choices`);
+  if (A.db !== "containers") plan.push("Point EA Explorer at your PostgreSQL (after your DBA has run deploy/external-db/prepare.sql)");
+  plan.push(`Pull the images (${REGISTRY}<image>:${VERSION})`, "Start EA Explorer and wait until it answers", "Show the admin logins once, on the screen only");
+  if (A.jenkins === "yes") plan.push("Start Jenkins and its agent");
+  if (A.kind === "laptop") notes.push("A laptop installation uses simple shared passwords: for one person or a demo, never for a team.");
+  if (A.db !== "containers") notes.push("Before running it: your DBA prepares the database server once with deploy/external-db/prepare.sql (eax setup external-db --dba prints the command).");
+  if (cloud()) notes.push("You need the cloud's command-line tool signed in on this computer (aws configure / az login / doctl auth init). The script creates billable resources: check the size and region.");
+  if (isWin() && !remote()) return { plan, notes, text: psNew(plan) };
+  const settings = [["EAX_HOSTNAME", A.kind === "server" ? A.hostname : ""], ["EAX_HTTP_PORT", A.http_port], ["EAX_HTTPS_PORT", A.https_port],
+    ["EAX_DATA_ROOT", A.data_root], ["EAX_BACKUP_DIR", A.backup_dir], ["EAX_IMPORT_DIR", A.import_dir], ["EAX_EXPORT_DIR", A.export_dir],
+    ["EAX_PACKS_DIR", A.packs_dir]].filter(([, v]) => v);
+  const services = ["reports", "documents", "library", "drawio"].filter((s) => A[s] === "off");
+  const text = `#!/usr/bin/env bash
+${header("a new deployment", plan)}
+${shCommon()}
+${cloud() ? cloudPart() : ""}
+step "1. The machine"
+on_quiet "command -v docker >/dev/null" || {
+  ${A.install_docker === "yes" ? `echo "Docker is missing: installing it with Docker's own installer..."
+  on "curl -fsSL https://get.docker.com | sudo sh && sudo usermod -aG docker \\$USER" || stop "Docker could not be installed."
+  echo "Docker is installed; signing in again so the docker group applies."` : `stop "Docker is not installed on the machine: install it first (https://docs.docker.com/engine/install/)."`}
+}
+on_quiet "docker info >/dev/null 2>&1" || on "sudo systemctl start docker" || stop "Docker does not answer: start it, and check that ${A.ssh_user || "you"} is in the docker group."
+on_quiet "docker compose version >/dev/null 2>&1" || stop "Docker Compose (docker-compose-plugin) is missing on the machine."
+on_quiet "command -v git >/dev/null" || on "(command -v apt-get >/dev/null && sudo apt-get install -y git) || (command -v dnf >/dev/null && sudo dnf install -y git) || (command -v yum >/dev/null && sudo yum install -y git)"
+on "df -Pk . | awk 'NR==2 {g=int(\\$4/1048576); print \\"   free disk: \\" g \\" GB\\"; if (g < 20) print \\"   warn: 20 GB or more is advised\\"}'"
+
+step "2. The deploy repository (${A.ref})"
+on "if [ -d $FOLDER/.git ]; then cd $FOLDER && git fetch --tags --quiet && git checkout --quiet ${q(A.ref)} && (git pull --quiet || true); else ${remote() ? "sudo mkdir -p $FOLDER && sudo chown \\$USER $FOLDER && " : ""}git clone --quiet --branch ${q(A.ref)} ${DEPLOY_REPO}.git $FOLDER; fi"
+
+step "3. The settings"
+on "cd $FOLDER && if [ -f work/eaexplorer.env ]; then echo '   kept: work/eaexplorer.env is already there'; else EAX_NONINTERACTIVE=1 bash ./eax.sh init ${A.kind} --${A.auth}${A.kind === "server" && A.hostname ? " --hostname " + A.hostname : ""}; fi"
+# setting(): one setting written into work/eaexplorer.env (a dated copy kept by eax)
+setting() { on "cd $FOLDER && if grep -q '^$1=' work/eaexplorer.env; then sed -i.bak 's|^$1=.*|$1=$2|' work/eaexplorer.env; else echo '$1=$2' >> work/eaexplorer.env; fi"; }
+${settings.map(([k, v]) => `setting ${k} ${q(v)}`).join("\n")}
+${A.data_root || A.backup_dir ? `on "cd $FOLDER && bash ./eax.sh folders"` : ""}
+${A.db !== "containers" ? `eax setup external-db --host ${q(A.db_host || "$DB_HOST")} --port ${q(A.db_port)} --admin-user ${q(A.db_admin)}` : ""}
+${services.map((s) => `eax service ${s} off`).join("\n")}
+${A.passwords === "set" ? `echo "Type the Super Admin's password (it goes into the settings on the machine, nowhere else):"
+eax secrets set EAX_FIRST_ADMIN_PASSWORD` : ""}
+
+step "4. The images (${VERSION})"
+eax images pull
+
+step "5. Starting EA Explorer (the first start takes several minutes)"
+eax up --wait-all
+${A.jenkins === "yes" ? `\nstep "6. Jenkins"\neax jenkins up\n` : ""}
+step "Done: the admin logins (shown once, on the screen only; save them in your password manager)"
+eax url || true
+eax logins --admins --yes
+cat <<'TEXT'
+
+To see them again on the machine:  eax logins --admins   (the admin and break-glass accounts)   eax logins   (every login)
+Test it: eax test smoke  (minutes)   eax test full  (hours)        Jenkins: eax jenkins up
+The deploy page's other tabs write the scripts to test, back up, test DR, make a DR pack, recover and restore.
+TEXT
+`;
+  return { plan, notes, text };
+}
+
+function psNew(plan) {
+  return `${header("a new deployment on this Windows machine", plan).replace(/^#/gm, "#")}
+${psCommon()}
+Step "1. This machine"
+if (-not (Get-Command docker -ErrorAction SilentlyContinue)) { throw "Docker Desktop is not installed: https://docs.docker.com/desktop/setup/install/windows-install/" }
+docker info *> $null; if ($LASTEXITCODE -ne 0) { throw "Docker Desktop is not running: start it, wait until it says running, and run this again." }
+if (-not (Get-Command git -ErrorAction SilentlyContinue)) { throw "git is not installed: https://git-scm.com/download/win" }
+
+Step "2. The deploy repository (${A.ref})"
+if (Test-Path (Join-Path $Folder ".git")) { git -C $Folder fetch --tags --quiet; git -C $Folder checkout --quiet ${pq(A.ref)} }
+else { git clone --quiet --branch ${pq(A.ref)} ${DEPLOY_REPO}.git $Folder }
+
+Step "3. The settings"
+if (-not (Test-Path (Join-Path $Folder "work\\eaexplorer.env"))) { $env:EAX_NONINTERACTIVE = "1"; Eax "init ${A.kind} --${A.auth}" }
+
+Step "4. The images (${VERSION})"
+Eax "images pull"
+
+Step "5. Starting EA Explorer (the first start takes several minutes)"
+Eax "up --wait-all"
+${A.jenkins === "yes" ? 'Step "6. Jenkins"\nEax "jenkins up"' : ""}
+Step "Done: the admin logins (shown once, on the screen only)"
+Eax "logins --admins --yes"
+Write-Host "To see them again: .\\eax logins --admins   (every login: .\\eax logins). Test: .\\eax test smoke"
+`;
+}
+
+// a new server in the cloud, made with the cloud's own command-line tool; HOST is then its address
+function cloudPart() {
+  const n = A.cloud_name, reg = val("region"), size = val("size"), pub = A.ssh_pub;
+  if (A.where === "aws") return `step "0. A new server in AWS (${reg}, ${size})"
+command -v aws >/dev/null || stop "The AWS command-line tool is not installed here (https://aws.amazon.com/cli/), or not signed in (aws configure)."
+export AWS_DEFAULT_REGION=${q(reg)}
+PUB="\${HOME}/${pub.replace(/^~\//, "")}"
+aws ec2 import-key-pair --key-name ${q(n)} --public-key-material "fileb://$PUB" >/dev/null 2>&1 || true
+SG=$(aws ec2 create-security-group --group-name ${q(n)} --description "EA Explorer" --query GroupId --output text 2>/dev/null || aws ec2 describe-security-groups --group-names ${q(n)} --query 'SecurityGroups[0].GroupId' --output text)
+for p in 22 80 443; do aws ec2 authorize-security-group-ingress --group-id "$SG" --protocol tcp --port $p --cidr 0.0.0.0/0 >/dev/null 2>&1 || true; done
+AMI=$(aws ssm get-parameters --names /aws/service/canonical/ubuntu/server/24.04/stable/current/amd64/hvm/ebs-gp3/ami-id --query 'Parameters[0].Value' --output text)
+ID=$(aws ec2 run-instances --image-id "$AMI" --instance-type ${q(size)} --key-name ${q(n)} --security-group-ids "$SG" \\
+  --block-device-mappings 'DeviceName=/dev/sda1,Ebs={VolumeSize=100,VolumeType=gp3}' \\
+  --tag-specifications 'ResourceType=instance,Tags=[{Key=Name,Value=${n}}]' --query 'Instances[0].InstanceId' --output text)
+aws ec2 wait instance-running --instance-ids "$ID"
+HOST=$(aws ec2 describe-instances --instance-ids "$ID" --query 'Reservations[0].Instances[0].PublicIpAddress' --output text)
+echo "   the server: $ID at $HOST"
+${A.cloud_db === "yes" ? `read -r -s -p "A password for the database's admin (kept by you; EA Explorer's own logins are made by prepare.sql): " DBPW; echo
+aws rds create-db-instance --db-instance-identifier ${q(n + "-db")} --engine postgres --engine-version 16 --db-instance-class db.t4g.medium \\
+  --allocated-storage 50 --master-username eaxmaster --master-user-password "$DBPW" --vpc-security-group-ids "$SG" --no-publicly-accessible >/dev/null
+unset DBPW
+aws rds wait db-instance-available --db-instance-identifier ${q(n + "-db")}
+DB_HOST=$(aws rds describe-db-instances --db-instance-identifier ${q(n + "-db")} --query 'DBInstances[0].Endpoint.Address' --output text)
+echo "   the database: $DB_HOST (allow port 5432 from the server's security group, then prepare it with deploy/external-db/prepare.sql)"` : ""}
+until on_quiet true 2>/dev/null; do echo "   waiting for SSH..."; sleep 10; done
+`;
+  if (A.where === "azure") return `step "0. A new server in Azure (${reg}, ${size})"
+command -v az >/dev/null || stop "The Azure command-line tool is not installed here (https://aka.ms/azure-cli), or not signed in (az login)."
+az group create --name ${q(n)} --location ${q(reg)} >/dev/null
+HOST=$(az vm create --resource-group ${q(n)} --name ${q(n)} --image Ubuntu2404 --size ${q(size)} --admin-username "$SSH_USER" \\
+  --ssh-key-values ${q(pub)} --os-disk-size-gb 100 --public-ip-sku Standard --query publicIpAddress --output tsv)
+az vm open-port --resource-group ${q(n)} --name ${q(n)} --port 80,443 --priority 1010 >/dev/null
+echo "   the server: $HOST"
+${A.cloud_db === "yes" ? `read -r -s -p "A password for the database's admin: " DBPW; echo
+az postgres flexible-server create --resource-group ${q(n)} --name ${q(n + "-db")} --location ${q(reg)} --tier GeneralPurpose \\
+  --sku-name Standard_D2ds_v5 --storage-size 64 --version 16 --admin-user eaxmaster --admin-password "$DBPW" --public-access "$HOST" >/dev/null
+unset DBPW
+DB_HOST=$(az postgres flexible-server show --resource-group ${q(n)} --name ${q(n + "-db")} --query fullyQualifiedDomainName --output tsv)
+az postgres flexible-server parameter set --resource-group ${q(n)} --server-name ${q(n + "-db")} --name azure.extensions --value pgcrypto,pg_trgm,amcheck >/dev/null
+echo "   the database: $DB_HOST (prepare it with deploy/external-db/prepare.sql)"` : ""}
+until on_quiet true 2>/dev/null; do echo "   waiting for SSH..."; sleep 10; done
+`;
+  return `step "0. A new DigitalOcean droplet (${reg}, ${size})"
+command -v doctl >/dev/null || stop "doctl is not installed here (https://docs.digitalocean.com/reference/doctl/), or not signed in (doctl auth init)."
+KEY=$(doctl compute ssh-key import ${q(n)} --public-key-file "\${HOME}/${pub.replace(/^~\//, "")}" --format ID --no-header 2>/dev/null || doctl compute ssh-key list --format ID,Name --no-header | awk -v n=${q(n)} '$2==n {print $1; exit}')
+HOST=$(doctl compute droplet create ${q(n)} --region ${q(reg)} --size ${q(size)} --image ubuntu-24-04-x64 --ssh-keys "$KEY" --wait --format PublicIPv4 --no-header)
+echo "   the droplet: $HOST"
+${A.cloud_db === "yes" ? `doctl databases create ${q(n + "-db")} --engine pg --version 16 --region ${q(reg)} --size db-s-2vcpu-4gb --num-nodes 1 --wait >/dev/null
+DB_HOST=$(doctl databases list --format Name,Host --no-header | awk -v n=${q(n + "-db")} '$1==n {print $2}')
+echo "   the database: $DB_HOST (add the droplet to its trusted sources, then prepare it with deploy/external-db/prepare.sql)"` : ""}
+until on_quiet true 2>/dev/null; do echo "   waiting for SSH..."; sleep 10; done
+`;
+}
+
+// ---------------------------------------------------------------- 2. to 7.
+function simple(title, plan, notes, body) {
+  if (isWin() && !remote()) {
+    return { plan, notes, text: `${header(title, plan)}\n${psCommon()}\n${body.ps}\n` };
+  }
+  return { plan, notes, text: `#!/usr/bin/env bash\n${header(title, plan)}\n${shCommon()}\n${body.sh}\n` };
+}
+
+function makeTest() {
+  const how = A.runner === "jenkins" ? "through Jenkins' pipeline" : "with eax";
+  const plan = [`Run the ${A.test} test ${how}${remote() ? " on " + A.ssh_host : ""}`, "Say where its report is"];
+  const notes = A.test === "backup-restore" ? ["This test restores the whole installation twice: everyone is locked out while each restore runs (about an hour)."] : [];
+  const cmd = A.test === "smoke" || A.test === "full" ? `test ${A.test}` : `test ${A.test}`;
+  return simple(`test a deployment (${A.test})`, plan, notes, {
+    sh: `step "The ${A.test} test"\n${eaxOrJenkins(true, cmd, "test", { what: A.test })}\n${A.runner === "jenkins" ? "" : `echo "Its report: in the screens (Self-test) and in $FOLDER/work/tests/."`}`,
+    ps: `Step "The ${A.test} test"\nEax "${cmd}"` });
+}
+
+function makeBackup() {
+  const k = A.backup_kind, tag = A.backup_tag || "manual";
+  const cmd = { infrastructure: `backup ${tag}`, application: `app-backup ${tag}`, model: `model-backup ${q(A.model)} ${tag}`, project: `project-backup ${q(A.project)} ${tag}` }[k];
+  const job = { infrastructure: "backup", application: "app-backup", model: "model-backup", project: "project-backup" }[k];
+  const params = { infrastructure: { arg0: tag }, application: { arg0: tag }, model: { arg0: A.model, arg1: tag }, project: { arg0: A.project, arg1: tag } }[k];
+  const plan = [`Take ${({ infrastructure: "an infrastructure backup", application: "an application backup", model: "a backup of " + A.model, project: "a backup of " + A.project })[k]} (tag ${tag})`,
+    "Check it (every zip, its fingerprint, what it holds)"];
+  if (A.copy_to) plan.push(`Copy it to ${A.copy_to}`);
+  const where = k === "infrastructure" ? "work/backups/infrastructure" : k === "application" ? "work/backups/application" : "work/backups/application/" + (k === "model" ? "models" : "projects");
+  const copy = A.copy_to ? (remote() && !A.copy_to.includes(":") ?
+      `mkdir -p ${q(A.copy_to)}\nscp "\${ssh_opts[@]/-p/-P}" -r "$SSH_USER@$HOST:$FOLDER/${where}" ${q(A.copy_to)}` :
+      `on "cd $FOLDER && cp -r ${where} ${q(A.copy_to)} 2>/dev/null || scp -r ${where} ${q(A.copy_to)}"`) : "";
+  return simple(`back up (${k})`, plan, [], {
+    sh: `step "The backup"\n${eaxOrJenkins(true, cmd, job, params)}\n${A.runner === "jenkins" ? "" : `step "Checking it"\n${k === "infrastructure" ? "eax backups " + tag : "eax check-backup" + (k === "application" ? "" : " all")}`}\n${copy ? `step "Copying it off the machine"\n${copy}` : ""}`,
+    ps: `Step "The backup"\nEax "${cmd}"\nStep "Checking it"\nEax "check-backup"` });
+}
+
+function makeDrill() {
+  const dr = val("dr_folder"), tmp = val("temp_folder");
+  const plan = ["Check the machine has room for a backup, its copy and the DR copy", "Take a backup and copy it out", "Shut the installation down (its data kept)",
+    `Rebuild a DR copy in ${dr} from it, restore, sign in and compare`, ...(A.drill_smoke === "yes" ? ["Run the smoke test on the DR copy"] : []),
+    "Leave the DR copy running for you to test; your installation stays stopped (they share the ports)"];
+  const notes = ["Your installation is stopped during and after the drill. Back to it: eax stop in the DR folder, then eax up in the installation's folder."];
+  return simple("test DR (the restore drill)", plan, notes, {
+    sh: `step "The restore drill"\non "cd $FOLDER/dr && bash ./eax-drill.sh --install $FOLDER --dr ${q(dr)} --temp ${q(tmp)}${A.drill_smoke === "yes" ? " --smoke" : ""}"\necho "Its report: $FOLDER/work/tests/drill-*/report.md (with the recovery time)."`,
+    ps: `Step "The restore drill"\nPush-Location (Join-Path $Folder "dr"); try { & .\\eax-drill.ps1 -Install $Folder -Dr ${pq(dr)} -Temp ${pq(tmp)}${A.drill_smoke === "yes" ? " -Smoke" : ""} } finally { Pop-Location }` });
+}
+
+function makePack() {
+  const pack = val("pack_folder");
+  const plan = [`Write a DR pack to ${pack} (the maintenance page on for a few minutes)`, "Check it (every file's checksum)"];
+  if (A.copy_to) plan.push(`Copy it to ${A.copy_to}`);
+  const notes = ["The pack holds every password and all the data: keep it safe, away from this machine (an encrypted disk, a vault)."];
+  const copy = A.copy_to ? (remote() && !A.copy_to.includes(":") ? `mkdir -p ${q(A.copy_to)}\nscp "\${ssh_opts[@]/-p/-P}" -r "$SSH_USER@$HOST:${pack}" ${q(A.copy_to)}` : `on "scp -r ${pack} ${q(A.copy_to)}"`) : "";
+  return simple("do DR (make a DR pack)", plan, notes, {
+    sh: `step "The DR pack"\n${eaxOrJenkins(true, `dr-pack ${q(pack)}`, "dr-pack", { arg0: pack })}\n${copy ? `step "Copying it off the machine"\n${copy}` : ""}`,
+    ps: `Step "The DR pack"\nEax "dr-pack ${pack}"` });
+}
+
+function makeRecover() {
+  const from = A.pack_from || "(where the pack is)";
+  const plan = [remote() ? `Connect to the new machine ${A.ssh_host}` : "Work on this machine", "Check Docker (install it on Linux when missing)",
+    `Copy the DR pack there from ${from}`, `Run the DR tool: check the pack, install the same release into ${folder()}, restore everything, compare with the pack's fingerprint, smoke test`];
+  const notes = ["The new machine must use the same address as the old one (point its DNS name at the new machine) so sign-in and bookmarks keep working."];
+  const sh = `step "1. The machine"
+on_quiet "command -v docker >/dev/null" || ${A.install_docker === "yes" ? `on "curl -fsSL https://get.docker.com | sudo sh && sudo usermod -aG docker \\$USER"` : `stop "Docker is not installed on the new machine."`}
+step "2. The DR pack"
+PACK=/tmp/ea-dr-pack
+${remote() ? `on "rm -rf $PACK && mkdir -p $PACK"\nscp "\${ssh_opts[@]/-p/-P}" -r ${q(from)}/. "$SSH_USER@$HOST:$PACK/"` : `PACK=${q(from)}`}
+step "3. Recovering (it says each step; the report goes in the install folder's work/dr/)"
+on "cd $PACK/dr && bash ./eax-dr.sh --pack .. --install $FOLDER"`;
+  const ps = `Step "Recovering from the DR pack"\nPush-Location (Join-Path ${pq(from)} "dr"); try { & .\\eax-dr.ps1 -Pack .. -Install $Folder } finally { Pop-Location }`;
+  return simple("recover from DR on a new machine", plan, notes, { sh, ps });
+}
+
+function makeRestore() {
+  const k = A.restore_kind, mode = A.restore_mode === "over" ? "--over" : `--new ${q(A.new_name || "restored")}`;
+  const cmd = { infrastructure: `restore ${A.restore_name} --what ${A.restore_what} --yes`, application: `restore-app ${A.restore_name} --yes`,
+    model: `restore-model ${A.restore_name} ${A.restore_file} ${mode} --yes`, project: `restore-project ${q(A.project)} ${A.restore_file} ${mode} --yes` }[k];
+  const job = { infrastructure: "restore", application: "restore-app", model: "restore-model", project: "restore-project" }[k];
+  const plan = [`Check the backup before anything is touched`, `Restore ${({ infrastructure: "the installation (" + A.restore_what + ")", application: "every model and project of the application backup", model: "the model " + (A.restore_mode === "over" ? "over itself" : "as a new model"), project: "the project " + (A.restore_mode === "over" ? "over itself" : "as a new project") })[k]} from ${A.restore_name}`,
+    "A backup of the current state is taken first"];
+  const notes = k === "infrastructure" ? ["Everyone is locked out (the maintenance page) while the installation is restored."] : [];
+  const check = k === "infrastructure" ? "eax backups" : k === "application" ? `eax check-backup ${A.restore_name}` : `eax check-backup ${A.restore_file}`;
+  return simple(`restore (${k})`, plan, notes, {
+    sh: `step "The backup"\n${A.runner === "jenkins" ? "" : check}\nread -r -p "Type RESTORE to restore: " OK; [ "$OK" = RESTORE ] || stop "Nothing restored."\nstep "Restoring"\n${eaxOrJenkins(true, cmd, job, { arg0: A.restore_name, CONFIRM: A.installation })}`,
+    ps: `$ok = Read-Host "Type RESTORE to restore"; if ($ok -ne "RESTORE") { throw "Nothing restored." }\nStep "Restoring"\nEax "${cmd}"` });
+}
+
+render();
+</script>
+</body>
+</html>

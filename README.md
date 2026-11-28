@@ -1,0 +1,50 @@
+# EA Explorer: deploy it
+
+**EA Explorer 14.5.0** is an open-source enterprise architecture repository: models, projects, documents,
+reports and an AI assistant (MCP), in Docker. This repository holds **only how to run it**: no source code. Everything
+here is made from the code repository's release, and the images are published from there.
+
+| | |
+|---|---|
+| **Run it** (you are here) | https://github.com/gauravvermaea/EA-Explorer-Deploy |
+| **The deploy page**: answer a few questions, get your own script | https://gauravvermaea.github.io/EA-Explorer-Deploy/ |
+| **The code**: source, issues, contributing, the full documentation | https://github.com/gauravvermaea/EA-Explorer |
+| **The website** | https://gauravvermaea.github.io/EA-Explorer/ |
+| **The images** | GitHub's registry: `ghcr.io/gauravvermaea/eaexplorer-<image>:14.5.0` ([which images, and what we changed](guides/images.md)) |
+
+## Three ways to deploy
+
+1. **The deploy page** (most people): it asks where (this machine, a remote server, AWS, Azure, DigitalOcean), from
+   where, the operating system, mount points, the database (in the containers, or an existing or managed PostgreSQL)
+   and what to switch on, then writes a script for your case. Tabs for testing, backups, DR and restoring do the same.
+2. **This machine, straight away** (Linux or macOS):
+
+   ```bash
+   git clone https://github.com/gauravvermaea/EA-Explorer-Deploy.git ea-explorer && cd ea-explorer
+   ./install.sh laptop          # or: ./install.sh server
+   ```
+   Windows: `.\eax init laptop`, `.\eax images pull`, `.\eax up --wait-all` (guides/deploy.md).
+3. **Plain Docker Compose**, for advanced users: the folders in [compose/](compose/), one for each way of running it.
+
+## After it is up
+
+| | |
+|---|---|
+| The admin passwords | `./eax.sh logins --admins` (Super Admin, Keycloak, break-glass, Jenkins); every login: `./eax.sh logins` |
+| Test it | `./eax.sh test smoke` (minutes), `./eax.sh test full` (everything, with backups and DR; hours) |
+| Jenkins (to run everything from a browser) | `./eax.sh jenkins up` ([guides/jenkins.md](guides/jenkins.md)) |
+| Backups, DR, restores | [guides/backups-and-dr.md](guides/backups-and-dr.md) |
+| Every command | `./eax.sh help` |
+| eax in a container (this machine needs only Docker; a last resort) | `./eax <command>`, `./eax shell` |
+
+**The TOGAF templates** are loaded by each organisation from its own copy: download them from
+<https://publications.opengroup.org/i094>, then **Administration > Project library > Upload the TOGAF zip**
+([guides/deploy.md](guides/deploy.md#the-togaf-templates-optional-once)).
+
+## The latest release
+
+[releases/LATEST.md](releases/LATEST.md). Every release: https://github.com/gauravvermaea/EA-Explorer/tree/main/releases
+
+## Licence
+
+AGPL-3.0, as the code. Problems and ideas: https://github.com/gauravvermaea/EA-Explorer/issues

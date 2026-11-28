@@ -1,0 +1,9 @@
+# Made by tools/deploy_repo.py from EA Explorer's docker-compose.yml: change it there, not here.
+# Our images (eaexplorer/<image>) are pulled from the registry and named by eax images pull (eax up
+# does it); they are never built here. See guides/images.md for what each image is.
+# Scale-out (phase 36.3, D521): on the main host when the library runs on a server of its own (library-host): the
+# library container is not started here (the library stays switched on: EAX_SERVICE_LIBRARY). Set EAX_LIBRARY_URL and
+# EAX_LIBRARY_UPSTREAM to the library host.
+services:
+  library:
+    profiles: ["elsewhere"]

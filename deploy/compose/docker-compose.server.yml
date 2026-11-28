@@ -1,0 +1,23 @@
+# Made by tools/deploy_repo.py from EA Explorer's docker-compose.yml: change it there, not here.
+# Our images (eaexplorer/<image>) are pulled from the registry and named by eax images pull (eax up
+# does it); they are never built here. See guides/images.md for what each image is.
+# Single-server deployment: all containers on one Linux server.
+# Data lives in host folders under /srv/eax (see eaexplorer.server.env).
+# Used together with docker-compose.yml:  ./eax.sh up
+services:
+  api:
+    deploy:
+      resources:
+        limits: { memory: 2g }
+  reports:
+    deploy:
+      resources:
+        limits: { memory: 4g }
+  dms:
+    deploy:
+      resources:
+        limits: { memory: 4g }
+  keycloak:
+    deploy:
+      resources:
+        limits: { memory: 2g }
