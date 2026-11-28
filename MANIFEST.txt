@@ -69,7 +69,7 @@ a7d80ed0580d44ce  deploy/superset/reports-start.sh
 7ba45c52e75c74ea  deploy/templates/eaexplorer.laptop.env
 72d6cfaeed930618  deploy/templates/eaexplorer.server.env
 ae7e9860654b9bbb  docker-compose.yml
-2e8b80792c110d0c  downloads/ea-explorer-basic.cmd
+fdc86c8529a492c8  downloads/ea-explorer-basic.cmd
 5551eeb8adc80957  downloads/ea-explorer-basic.sh
 e5c2eef1cee795f9  dr/README.md
 dd44c60c1a86fc68  dr/dr-common.ps1
@@ -91,7 +91,7 @@ f3ffddf5312aa6d4  eaxcli/__init__.py
 e311258cc6f05746  eaxcli/access.py
 c943d64534db4ba4  eaxcli/allow_cli.py
 d882febc8374ae4a  eaxcli/backup_cases.py
-bbf6f288c75f61bd  eaxcli/backup_restore.py
+39bd4ef7759555ee  eaxcli/backup_restore.py
 bc71566fd7ccaa4a  eaxcli/banner.py
 75e0936c4c4daf56  eaxcli/certs.py
 0593fb210c07af37  eaxcli/cmdrun.py
@@ -113,16 +113,16 @@ be340afcffac4a44  eaxcli/estate.py
 e34be6275cf3baa0  eaxcli/estimate_cli.py
 08c8d83f142c9843  eaxcli/fullreport.py
 c3529bffcc81bf16  eaxcli/help.py
-6471f327ad2438fb  eaxcli/help.txt
+8386e6f61dd0ff83  eaxcli/help.txt
 f79851e969608bfb  eaxcli/hostname.py
 81fbdc340c0ca3f5  eaxcli/images.py
-df97ad67d1a81257  eaxcli/info.py
+b574133419ff6396  eaxcli/info.py
 06cadfa68b7c7f97  eaxcli/jenkins.py
 95a065b809c05ad9  eaxcli/jenkins_test.py
 9abd048ff4ff806b  eaxcli/jobs_cli.py
 64e6bd0115ebe446  eaxcli/logkeep.py
 735b65cee889e698  eaxcli/logs_cli.py
-30497f8935c08fa5  eaxcli/main.py
+a5945361e98424e2  eaxcli/main.py
 2b84c10422c78712  eaxcli/measure.py
 c0d4c8869fe83a9a  eaxcli/menu.py
 ab8871ac095ed228  eaxcli/optimise_cli.py
@@ -144,7 +144,7 @@ d4e66433e8dad863  eaxcli/setup.py
 4319fd5882e14dce  eaxcli/signing.py
 b383419e39bb5967  eaxcli/site_cli.py
 887fbe522a94d83b  eaxcli/sonar.py
-19b46d8c73d72789  eaxcli/stack.py
+ea68b614ae54021c  eaxcli/stack.py
 8f04d8d5f7443fe7  eaxcli/ticket_cli.py
 bd49fafbd18ae057  eaxcli/updater.py
 50ef2e9d119cabf3  eaxcli/webconsole.py
@@ -158,7 +158,7 @@ b7711cbc5035fb23  eaxpy.py
 2fc771473807c449  guides/jenkins.md
 ad30b2adf2a5ab45  guides/passwords.md
 da808942e50531df  guides/testing.md
-82948b33fbabfd47  index.html
+32b93b33753b5970  index.html
 3de4fd4e5d40c358  install.sh
 3e16901375b8a1e4  library/templates/own/README.md
 2e8cb0a0ccafefca  library/templates/togaf/.gitignore
