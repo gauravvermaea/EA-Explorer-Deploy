@@ -2,8 +2,8 @@
 # Change them there; a file not listed here (.git, LICENSE) is this repository's own.
 413c561b4087a7f6  .gitattributes
 7a64cb8ad380510b  .github/ISSUE_TEMPLATE/config.yml
-20832e9b66c304a4  .github/workflows/pages.yml
 a72571b1419d6614  .gitignore
+e3b0c44298fc1c14  .nojekyll
 de81fc41bf25802c  AGENTS.md
 6633d79aaf844196  CLAUDE.md
 a209737a7613e13a  README.md
@@ -156,10 +156,10 @@ b7711cbc5035fb23  eaxpy.py
 2fc771473807c449  guides/jenkins.md
 ad30b2adf2a5ab45  guides/passwords.md
 da808942e50531df  guides/testing.md
+d647edf70d8cb717  index.html
 3de4fd4e5d40c358  install.sh
 3e16901375b8a1e4  library/templates/own/README.md
 2e8cb0a0ccafefca  library/templates/togaf/.gitignore
 09cd7d6826e7d86c  library/templates/togaf/README.md
 c6da3a94ea05aef7  releases/LATEST.md
 692a0d0692f378e9  services/api/version.toml
-c1948eb119b9761a  site/index.html
