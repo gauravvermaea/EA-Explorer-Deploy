@@ -69,8 +69,8 @@ a7d80ed0580d44ce  deploy/superset/reports-start.sh
 7ba45c52e75c74ea  deploy/templates/eaexplorer.laptop.env
 72d6cfaeed930618  deploy/templates/eaexplorer.server.env
 ae7e9860654b9bbb  docker-compose.yml
-fdc86c8529a492c8  downloads/ea-explorer-basic.cmd
-5551eeb8adc80957  downloads/ea-explorer-basic.sh
+d763fa0882401227  downloads/ea-explorer-basic.cmd
+99f5abd065e34da4  downloads/ea-explorer-basic.sh
 e5c2eef1cee795f9  dr/README.md
 dd44c60c1a86fc68  dr/dr-common.ps1
 bde17980b95cb00d  dr/dr-common.sh
