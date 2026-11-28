@@ -15,14 +15,14 @@ $form = New-Object Windows.Forms.Form
 $form.Text = "EA Explorer 14.5.0: setting up"; $form.Width = 760; $form.Height = 520; $form.StartPosition = "CenterScreen"
 $title = New-Object Windows.Forms.Label; $title.Dock = "Top"; $title.Height = 44; $title.Font = New-Object Drawing.Font("Segoe UI", 12)
 $title.Padding = New-Object Windows.Forms.Padding(10, 10, 10, 0)
-$bar = New-Object Windows.Forms.ProgressBar; $bar.Dock = "Top"; $bar.Height = 18; $bar.Maximum = 7
+$bar = New-Object Windows.Forms.ProgressBar; $bar.Dock = "Top"; $bar.Height = 18; $bar.Maximum = 8
 $box = New-Object Windows.Forms.TextBox; $box.Multiline = $true; $box.ReadOnly = $true; $box.ScrollBars = "Vertical"; $box.Dock = "Fill"
 $box.Font = New-Object Drawing.Font("Consolas", 9)
 $form.Controls.Add($box); $form.Controls.Add($bar); $form.Controls.Add($title)
 $form.Show(); [Windows.Forms.Application]::DoEvents()
 
 function Say([string]$Text) { $box.AppendText($Text + [Environment]::NewLine); [Windows.Forms.Application]::DoEvents() }
-function Stage([int]$N, [string]$Text) { $bar.Value = $N; $title.Text = "Step $N of 7: $Text"; Say ""; Say "== $Text" }
+function Stage([int]$N, [string]$Text) { $bar.Value = $N; $title.Text = "Step $N of 8: $Text"; Say ""; Say "== $Text" }
 function Fail([string]$Text) {
   $title.Text = "Stopped"; Say ""; Say "STOPPED: $Text"; Say "The full log: $Log"
   [Windows.Forms.MessageBox]::Show($Text + [Environment]::NewLine + [Environment]::NewLine + "The full log: $Log", "EA Explorer", "OK", "Warning") | Out-Null
@@ -95,7 +95,11 @@ if ((Run "eax.cmd images pull --missing" $Folder) -ne 0) { Fail "The images coul
 Stage 6 "Starting EA Explorer (several minutes)"
 if ((Run "eax.cmd up --wait-all" $Folder) -ne 0) { Fail "EA Explorer did not start (the reason is above). In its folder: eax.cmd status" }
 
-Stage 7 "Done"
+Stage 7 "The smoke test (a few minutes)"
+if ((Run "eax.cmd test smoke" $Folder) -ne 0) { Say ""; Say "The smoke test found a problem: its report is in $Folder\work\tests (and on the Self-test screen)." }
+else { Say "The smoke test passed." }
+
+Stage 8 "Done"
 $out = Join-Path $env:TEMP "ea-explorer-logins.txt"
 cmd /c "cd /d ""$Folder"" && eax.cmd url > ""$out"" 2>&1 && eax.cmd logins >> ""$out"" 2>&1"
 $esc = [char]27; $text = (Get-Content $out) -replace "$esc\[[0-9;]*[A-Za-z]", ""; Remove-Item $out
@@ -106,4 +110,11 @@ foreach ($l in $text) { Say $l }
 Say ""; Say "Later, in $Folder :  eax.cmd stop   eax.cmd up   eax.cmd logins"
 Say "If the browser warns about the certificate: eax.cmd trust (once)."
 Start-Process $url
+$a = [Windows.Forms.MessageBox]::Show("EA Explorer is running and the smoke test is done." + [Environment]::NewLine + [Environment]::NewLine +
+  "Run the full test now? It tests everything, backups and DR included, and takes a few hours. You can keep using EA Explorer meanwhile, but it is slower and restarted now and then.", "EA Explorer: the full test", "YesNo", "Question")
+if ($a -eq "Yes") {
+  $title.Text = "The full test is running (a few hours): you can close this window, it keeps going"
+  Say ""; Say "== The full test (a few hours). Follow it on the Self-test screen too."
+  Start-Process cmd.exe -ArgumentList "/c cd /d ""$Folder"" && eax.cmd test full & pause" -WorkingDirectory $Folder
+}
 while ($form.Visible) { [Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 100 }

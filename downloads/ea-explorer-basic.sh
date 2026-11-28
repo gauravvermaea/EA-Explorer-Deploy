@@ -8,7 +8,7 @@ step() { printf '\n\033[36m== %s\033[0m\n' "$*"; }
 stop() { printf '\033[31mSTOPPED: %s\033[0m\n' "$*"; exit 1; }
 OS="$(uname -s)"
 
-step "1 of 6: this computer"
+step "1 of 7: this computer"
 if [ "$OS" = Linux ]; then
   mem=$(awk '/MemTotal/ {print int($2/1048576)}' /proc/meminfo)
 else
@@ -20,7 +20,7 @@ echo "   memory: $mem GB   free disk: $free GB"
 [ "$free" -ge 30 ] || stop "only $free GB free: EA Explorer needs about 30 GB."
 command -v curl >/dev/null || stop "curl is missing: install it (sudo apt install curl, or your system's way) and run this again."
 
-step "2 of 6: Docker"
+step "2 of 7: Docker"
 if ! command -v docker >/dev/null; then
   if [ "$OS" = Linux ]; then
     echo "Docker is missing: installing it with Docker's own installer (it asks for your password)..."
@@ -43,7 +43,7 @@ fi
 $D docker compose version >/dev/null 2>&1 || stop "Docker Compose is missing (the docker-compose-plugin package)."
 echo "   Docker is running."
 
-step "3 of 6: getting EA Explorer"
+step "3 of 7: getting EA Explorer"
 if [ ! -f "$FOLDER/eax.sh" ]; then
   mkdir -p "$FOLDER"
   curl -fsSL "$TARBALL" | tar -xz --strip-components=1 -C "$FOLDER"
@@ -53,15 +53,18 @@ fi
 cd "$FOLDER"
 export EAX_NONINTERACTIVE=1 EAX_NO_BROWSER=1
 
-step "4 of 6: the settings (laptop)"
+step "4 of 7: the settings (laptop)"
 [ -f work/eaexplorer.env ] && echo "   kept: the settings are already there" || $D bash ./eax.sh init laptop --password
 
-step "5 of 6: the images (the first time takes a while)"
+step "5 of 7: the images (the first time takes a while)"
 $D bash ./eax.sh images pull --missing
 
-step "6 of 6: starting EA Explorer (several minutes)"
+step "6 of 7: starting EA Explorer (several minutes)"
 $D bash ./eax.sh up --wait-all
 [ -n "$D" ] && sudo chown -R "$USER" "$FOLDER" 2>/dev/null || true
+
+step "7 of 7: the smoke test (a few minutes)"
+if $D bash ./eax.sh test smoke; then echo "   the smoke test passed"; else echo "   the smoke test found a problem: its report is in $FOLDER/work/tests (and on the Self-test screen)"; fi
 
 URL=$($D bash ./eax.sh url 2>/dev/null | sed -E 's/\x1b\[[0-9;]*[A-Za-z]//g' | grep -oE 'https?://localhost[^ ,)]*' | head -1 || true)
 URL="${URL:-https://localhost}"
@@ -73,3 +76,10 @@ Later, in $FOLDER:  ./eax.sh stop   ./eax.sh up   ./eax.sh logins
 If the browser warns about the certificate: ./eax.sh trust (once).
 TEXT
 (command -v xdg-open >/dev/null && xdg-open "$URL" >/dev/null 2>&1) || (command -v open >/dev/null && open "$URL") || true
+
+printf '\nRun the full test now? It tests everything, backups and DR included, and takes a few hours. [y/N] '
+read -r ANSWER || ANSWER=n
+case "$ANSWER" in
+  y|Y|yes|YES) $D bash ./eax.sh test full ;;
+  *) echo "Later, in $FOLDER: ./eax.sh test full" ;;
+esac

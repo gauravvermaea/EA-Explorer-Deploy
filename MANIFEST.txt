@@ -69,8 +69,8 @@ a7d80ed0580d44ce  deploy/superset/reports-start.sh
 7ba45c52e75c74ea  deploy/templates/eaexplorer.laptop.env
 72d6cfaeed930618  deploy/templates/eaexplorer.server.env
 ae7e9860654b9bbb  docker-compose.yml
-64d1377492b285a6  downloads/ea-explorer-basic.cmd
-76f618a2d9d6b7b4  downloads/ea-explorer-basic.sh
+d54c0919c1831c81  downloads/ea-explorer-basic.cmd
+5551eeb8adc80957  downloads/ea-explorer-basic.sh
 e5c2eef1cee795f9  dr/README.md
 dd44c60c1a86fc68  dr/dr-common.ps1
 bde17980b95cb00d  dr/dr-common.sh
@@ -158,7 +158,7 @@ b7711cbc5035fb23  eaxpy.py
 2fc771473807c449  guides/jenkins.md
 ad30b2adf2a5ab45  guides/passwords.md
 da808942e50531df  guides/testing.md
-10af378114892e0a  index.html
+9a27aadbee5c8bb5  index.html
 3de4fd4e5d40c358  install.sh
 3e16901375b8a1e4  library/templates/own/README.md
 2e8cb0a0ccafefca  library/templates/togaf/.gitignore
