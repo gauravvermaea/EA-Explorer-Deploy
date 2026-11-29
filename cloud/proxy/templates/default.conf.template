@@ -1,0 +1,519 @@
+# Made by tools/deploy_repo.py from deploy/proxy/templates/default.conf.template for the cloud (Release 14.10,
+# D995): change it there, not here.
+# EA Explorer proxy (nginx, used as is). The nginx image fills in ${EAX_...} values at start.
+# Upstreams are looked up per request through Docker's DNS, so the proxy still starts when an
+# optional container is not running.
+
+resolver ${EAX_DNS_RESOLVER} valid=10s ipv6=off;
+
+map $http_upgrade $connection_upgrade {
+    default upgrade;
+    ''      close;
+}
+
+# The maintenance page (D230): while work/proxy/maintenance exists (a restore, an upgrade, .\eax maintenance on) every
+# proxied location answers 503, and nginx answers 502 or 504 whenever an upstream is down (for example while the
+# containers start); error_page turns each into the plain "under maintenance" page (the API and MCP: a short JSON
+# answer). The page's own locations have no check, so the redirect to them always works.
+
+# Shared proxy settings
+proxy_http_version 1.1;
+proxy_set_header Host              $host:${EAX_HTTPS_PORT};
+proxy_set_header X-Real-IP         $remote_addr;
+proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+proxy_set_header X-Forwarded-Proto https;
+proxy_set_header X-Forwarded-Host  $host;
+proxy_set_header X-Forwarded-Port  ${EAX_HTTPS_PORT};
+proxy_set_header Upgrade           $http_upgrade;
+proxy_set_header Connection        $connection_upgrade;
+proxy_set_header X-EAX-Client-Cert "";   # phase 25: only the machine-access port passes a client certificate on
+proxy_buffer_size        128k;
+proxy_buffers            4 256k;
+proxy_busy_buffers_size  256k;
+proxy_read_timeout       300s;
+
+ssl_certificate     /etc/nginx/tls/tls.crt;
+ssl_certificate_key /etc/nginx/tls/tls.key;
+ssl_protocols       TLSv1.2 TLSv1.3;
+# tls.crt is the site certificate followed by the local CA (D107), or your organisation's chain
+
+# the version of nginx is not told in any answer (R2.0.1, the self-test's header checks)
+server_tokens off;
+
+# ---- IP allow-listing (R5.2, D686): System Admin › Security (or eax allow on the machine) writes the lists into
+# work/proxy/allow (this proxy's /eax-proxy, read only here); the setup service makes them, empty, at every start. For
+# each place $eax_deny_<place> is 1 for an address not on its list ("default 0;" in a file with no list: everyone in).
+# The site's list applies to everything on 80 and 443; the sign-in pages, System Admin's API and MCP also need their own
+# list's yes; the client-certificate port has a list of its own. A refusal is a plain 403 here, written to
+# /var/log/nginx/eax-refused.log (System Admin › Security counts them). realip.conf: the load balancers trusted to say
+# who the caller is (X-Forwarded-For from them alone).
+include /eax-proxy/allow/realip.conf;
+geo $eax_deny_site    { include /eax-proxy/allow/site.geo; }
+geo $eax_deny_signin  { include /eax-proxy/allow/signin.geo; }
+geo $eax_deny_admin   { include /eax-proxy/allow/admin.geo; }
+geo $eax_deny_mcp     { include /eax-proxy/allow/mcp.geo; }
+geo $eax_deny_machine { include /eax-proxy/allow/machine.geo; }
+map $uri $eax_place {
+    ~^/api/v1/(admin|operations)/  admin;
+    ~^/mcp                         mcp;
+    ~^/auth/                       signin;
+    default                        "";
+}
+map "$eax_place:$eax_deny_admin:$eax_deny_mcp:$eax_deny_signin" $eax_place_refused {
+    ~^admin:1:                     admin;
+    ~^mcp:[^:]*:1:                 mcp;
+    ~^signin:[^:]*:[^:]*:1$        signin;
+    default                        "";
+}
+map $eax_refused $eax_refused_log { "" 0; default 1; }
+log_format eax_refused "$time_iso8601\t$remote_addr\t$eax_refused\t$request_uri";
+
+# ---- the web log (R5.6): one JSON line for every call to the API and MCP, a file a day in logs/web (mounted at
+# /var/log/eax-web): when, from which address, who (the API and MCP say it in X-EAX-Actor, never passed on to the
+# caller), the method and path (never the query: it can carry a token), the status, how long, how many bytes, the
+# request id. Read, filtered and downloaded on System Admin > Logs > Web log; deleted after 7 days like the others.
+# the regular expression is quoted: unquoted, nginx reads its { } as a block and the proxy never starts (R5.24)
+map $time_iso8601 $eax_day {
+    "~^(\d{4}-\d{2}-\d{2})"  $1;
+    default                   undated;
+}
+map $uri $eax_web_logged { ~^/(api|mcp) 1; default 0; }
+log_format eax_web escape=json '{"time":"$time_iso8601","address":"$remote_addr","who":"$upstream_http_x_eax_actor",'
+                               '"method":"$request_method","path":"$uri","status":"$status","seconds":"$request_time",'
+                               '"bytes":"$bytes_sent","request_id":"$upstream_http_x_request_id","host":"$host"}';
+open_log_file_cache max=8 inactive=60s valid=60s;
+access_log /var/log/eax-web/$eax_day.log eax_web if=$eax_web_logged;
+proxy_hide_header X-EAX-Actor;
+access_log /var/log/nginx/eax-refused.log eax_refused if=$eax_refused_log;
+
+# ---- plain HTTP (D107): the API (with Swagger) and the MCP server answer on http too when
+# EAX_HTTP_API_MCP is true (laptops: for MCP clients and tools that cannot use a certificate; the laptop
+# binds port 80 to this computer only). Everything else, and everything on servers, goes to HTTPS.
+server {
+    listen 80 default_server;
+    server_name _;
+    set $eax_refused "";
+    if ($eax_deny_site = 1) { set $eax_refused site; return 403 "This address may not reach EA Explorer.\n"; }   # R5.2
+    if ($eax_place_refused != "") { set $eax_refused $eax_place_refused; return 403 "This address may not reach this part of EA Explorer.\n"; }
+    client_max_body_size 100m;   # model packages are uploaded to the API (phase 4)
+    set $plain_api "${EAX_HTTP_API_MCP}";
+
+    # ---- maintenance (D230)
+    error_page 502 503 504 /eax-maintenance.html;
+    # the maintenance page with a CSP of its own: its one script allowed by its hash (tests/test_r14_bugs.py keeps it in step);
+    # ZAP found it shown without one while the screens were busy (the full test of 24 Nov 2026)
+    location = /eax-maintenance.html { root /etc/nginx/eax; internal; add_header Cache-Control "no-store" always; add_header Retry-After 30 always; add_header Content-Security-Policy "default-src 'none'; script-src 'sha256-dwoW49CA7ccilEkNc60Wsoae7AEVlsllwvv8ays4s+w='; style-src 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'self'" always; add_header X-Content-Type-Options nosniff always; }
+    location = /eax-maintenance.json { root /etc/nginx/eax; internal; default_type application/json; add_header Cache-Control "no-store" always; }
+    location = /eax-unavailable-operations.json { root /etc/nginx/eax; internal; default_type application/json; add_header Cache-Control "no-store" always; }
+    location = /eax-unavailable-personal.json { root /etc/nginx/eax; internal; default_type application/json; add_header Cache-Control "no-store" always; }
+
+    location /api/ {
+        if ($plain_api != "true") { return 301 https://$host:${EAX_HTTPS_PORT}$request_uri; }
+        if (-f /eax-proxy/maintenance) { return 503; }   # D230
+        error_page 502 503 504 /eax-maintenance.json;
+        set $upstream http://${EAX_API_UPSTREAM};
+        proxy_set_header Host              $host:${EAX_HTTP_PORT};
+        proxy_set_header X-Real-IP         $remote_addr;
+        proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+        proxy_set_header X-EAX-Client-Cert "";
+        proxy_set_header X-Forwarded-Proto http;
+        proxy_set_header X-Forwarded-Host  $host;
+        proxy_set_header X-Forwarded-Port  ${EAX_HTTP_PORT};
+        proxy_pass $upstream;
+    }
+
+    location /api/v1/operations/ {   # the operations service (R2.27 part 2)
+        if ($plain_api != "true") { return 301 https://$host:${EAX_HTTPS_PORT}$request_uri; }
+        if (-f /eax-proxy/maintenance) { return 503; }   # D230
+        error_page 503 /eax-maintenance.json;
+        error_page 502 504 /eax-unavailable-operations.json;   # only this service is away: the rest works
+        set $upstream http://${EAX_OPERATIONS_UPSTREAM};
+        proxy_set_header Host              $host:${EAX_HTTP_PORT};
+        proxy_set_header X-Real-IP         $remote_addr;
+        proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+        proxy_set_header X-EAX-Client-Cert "";
+        proxy_set_header X-Forwarded-Proto http;
+        proxy_set_header X-Forwarded-Host  $host;
+        proxy_set_header X-Forwarded-Port  ${EAX_HTTP_PORT};
+        proxy_pass $upstream;
+    }
+
+    location = /api/v1/me {   # who am I and my roles: the main API. Exact, or nginx answers
+        # /api/v1/me with a 301 to /api/v1/me/ below, the personal service answers 404 and no role shows
+        if ($plain_api != "true") { return 301 https://$host:${EAX_HTTPS_PORT}$request_uri; }
+        if (-f /eax-proxy/maintenance) { return 503; }   # D230
+        error_page 502 503 504 /eax-maintenance.json;
+        set $upstream http://${EAX_API_UPSTREAM};
+        proxy_set_header Host              $host:${EAX_HTTP_PORT};
+        proxy_set_header X-Real-IP         $remote_addr;
+        proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+        proxy_set_header X-EAX-Client-Cert "";
+        proxy_set_header X-Forwarded-Proto http;
+        proxy_set_header X-Forwarded-Host  $host;
+        proxy_set_header X-Forwarded-Port  ${EAX_HTTP_PORT};
+        proxy_pass $upstream;
+    }
+    location /api/v1/me/ {   # the personal data service (R2.53)
+        if ($plain_api != "true") { return 301 https://$host:${EAX_HTTPS_PORT}$request_uri; }
+        if (-f /eax-proxy/maintenance) { return 503; }   # D230
+        error_page 503 /eax-maintenance.json;
+        error_page 502 504 /eax-unavailable-personal.json;   # only this service is away: the rest works
+        set $upstream http://${EAX_PERSONAL_UPSTREAM};
+        proxy_set_header Host              $host:${EAX_HTTP_PORT};
+        proxy_set_header X-Real-IP         $remote_addr;
+        proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+        proxy_set_header X-EAX-Client-Cert "";
+        proxy_set_header X-Forwarded-Proto http;
+        proxy_set_header X-Forwarded-Host  $host;
+        proxy_set_header X-Forwarded-Port  ${EAX_HTTP_PORT};
+        proxy_pass $upstream;
+    }
+
+    location /api/library/ {
+        if ($plain_api != "true") { return 301 https://$host:${EAX_HTTPS_PORT}$request_uri; }
+        if (-f /eax-proxy/maintenance) { return 503; }   # D230
+        error_page 502 503 504 /eax-maintenance.json;
+        set $upstream http://${EAX_LIBRARY_UPSTREAM};               # the library service (D346)
+        proxy_set_header Host              $host:${EAX_HTTP_PORT};
+        proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+        proxy_set_header X-EAX-Client-Cert "";
+        proxy_set_header X-Forwarded-Proto http;
+        proxy_pass $upstream;
+    }
+
+    location /api/views/ {
+        if ($plain_api != "true") { return 301 https://$host:${EAX_HTTPS_PORT}$request_uri; }
+        if (-f /eax-proxy/maintenance) { return 503; }   # D230
+        error_page 502 503 504 /eax-maintenance.json;
+        set $upstream http://${EAX_VIEWS_UPSTREAM};                 # the views service (D405)
+        client_max_body_size 12m;
+        proxy_set_header Host              $host:${EAX_HTTP_PORT};
+        proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+        proxy_set_header X-EAX-Client-Cert "";
+        proxy_set_header X-Forwarded-Proto http;
+        proxy_pass $upstream;
+    }
+
+    location /mcp {
+        if ($plain_api != "true") { return 301 https://$host:${EAX_HTTPS_PORT}$request_uri; }
+        if (-f /eax-proxy/maintenance) { return 503; }   # D230
+        error_page 502 503 504 /eax-maintenance.json;
+        set $upstream http://${EAX_UP_API_8001};
+        proxy_set_header Host              $host:${EAX_HTTP_PORT};
+        proxy_set_header X-Real-IP         $remote_addr;
+        proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+        proxy_set_header X-EAX-Client-Cert "";
+        proxy_set_header X-Forwarded-Proto http;
+        proxy_set_header X-Forwarded-Host  $host;
+        proxy_set_header X-Forwarded-Port  ${EAX_HTTP_PORT};
+        proxy_pass $upstream;
+        proxy_buffering off;
+        proxy_cache off;
+        proxy_read_timeout 3600s;
+    }
+
+    location / {
+        return 301 https://$host:${EAX_HTTPS_PORT}$request_uri;
+    }
+}
+
+# ---- main site: our screens, the API, Keycloak, draw.io
+server {
+    listen 443 ssl default_server;
+    listen 8080 default_server;
+    server_name ${EAX_HOSTNAME};
+    set $eax_refused "";
+    if ($eax_deny_site = 1) { set $eax_refused site; return 403 "This address may not reach EA Explorer.\n"; }   # R5.2
+    if ($eax_place_refused != "") { set $eax_refused $eax_place_refused; return 403 "This address may not reach this part of EA Explorer.\n"; }
+    client_max_body_size 100m;
+
+    # ---- maintenance (D230)
+    error_page 502 503 504 /eax-maintenance.html;
+    location = /eax-maintenance.html { root /etc/nginx/eax; internal; add_header Cache-Control "no-store" always; add_header Retry-After 30 always; add_header Content-Security-Policy "default-src 'none'; script-src 'sha256-dwoW49CA7ccilEkNc60Wsoae7AEVlsllwvv8ays4s+w='; style-src 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'self'" always; add_header X-Content-Type-Options nosniff always; }
+    location = /eax-maintenance.json { root /etc/nginx/eax; internal; default_type application/json; add_header Cache-Control "no-store" always; }
+    location = /eax-unavailable-operations.json { root /etc/nginx/eax; internal; default_type application/json; add_header Cache-Control "no-store" always; }
+    location = /eax-unavailable-personal.json { root /etc/nginx/eax; internal; default_type application/json; add_header Cache-Control "no-store" always; }
+
+    add_header X-Content-Type-Options nosniff always;
+    add_header Referrer-Policy strict-origin-when-cross-origin always;
+    # only this site may show its pages in a frame (draw.io at /drawio/ is this site) (R2.0.1, the self-test's header checks)
+    add_header X-Frame-Options SAMEORIGIN always;
+    # HSTS only where the certificate is trusted by everyone (servers). On a laptop it stays off, so
+    # people who do not run "eax trust" can still accept the browser warning, as before (D107).
+    add_header Strict-Transport-Security "${EAX_HSTS}" always;
+
+    location / {
+        if (-f /eax-proxy/maintenance) { return 503; }   # D230
+        set $upstream http://${EAX_UP_WEB_8080};
+        proxy_pass $upstream;
+        # the screens' Content-Security-Policy (R3.12, D672): scripts only from this site (and the one line of Keycloak's
+        # silent sign-in page, by its hash), no eval, no plugins, frames only from this site (draw.io, the sign-in);
+        # styles may be inline (the terminal and the charts set them); blob: frames: a file the page itself fetched, shown (a PDF
+        # template's View, R5.5). Only here: draw.io (/drawio/), the API's own pages
+        # (/api/docs), Keycloak (/auth/), Reports and Documents keep their own. EAX_CSP_HEADER=Content-Security-Policy-
+        # Report-Only only reports. A location with headers of its own does not inherit the server's: repeated here.
+        add_header X-Content-Type-Options nosniff always;
+        add_header Referrer-Policy strict-origin-when-cross-origin always;
+        add_header X-Frame-Options SAMEORIGIN always;
+        add_header Strict-Transport-Security "${EAX_HSTS}" always;
+        add_header ${EAX_CSP_HEADER} "default-src 'self'; script-src 'self' 'sha256-NuGEHWbQP7fFayUad46pwOQjhf59O6x6VUaef+Cctms='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'" always;
+    }
+
+    location /api/ {
+        if (-f /eax-proxy/maintenance) { return 503; }   # D230
+        error_page 502 503 504 /eax-maintenance.json;
+        set $upstream http://${EAX_API_UPSTREAM};
+        proxy_pass $upstream;
+    }
+
+    location /api/v1/operations/ {   # the operations service (R2.27 part 2)
+        if (-f /eax-proxy/maintenance) { return 503; }   # D230
+        error_page 503 /eax-maintenance.json;
+        error_page 502 504 /eax-unavailable-operations.json;   # only this service is away: the rest works
+        set $upstream http://${EAX_OPERATIONS_UPSTREAM};
+        proxy_pass $upstream;
+    }
+
+    location = /api/v1/me {   # who am I and my roles: the main API. Exact, or nginx answers
+        # /api/v1/me with a 301 to /api/v1/me/ below, the personal service answers 404 and no role shows
+        if (-f /eax-proxy/maintenance) { return 503; }   # D230
+        error_page 502 503 504 /eax-maintenance.json;
+        set $upstream http://${EAX_API_UPSTREAM};
+        proxy_pass $upstream;
+    }
+    location /api/v1/me/ {   # the personal data service (R2.53)
+        if (-f /eax-proxy/maintenance) { return 503; }   # D230
+        error_page 503 /eax-maintenance.json;
+        error_page 502 504 /eax-unavailable-personal.json;   # only this service is away: the rest works
+        set $upstream http://${EAX_PERSONAL_UPSTREAM};
+        proxy_pass $upstream;
+    }
+
+    # the library service (phase 15.2, D346): its own API, beside the main one
+    location /api/library/ {
+        if (-f /eax-proxy/maintenance) { return 503; }   # D230
+        error_page 502 503 504 /eax-maintenance.json;
+        set $upstream http://${EAX_LIBRARY_UPSTREAM};
+        proxy_pass $upstream;
+    }
+
+    # the views service (phase 28, D405): drawn views, their versions and the models' own views
+    location /api/views/ {
+        if (-f /eax-proxy/maintenance) { return 503; }   # D230
+        error_page 502 503 504 /eax-maintenance.json;
+        set $upstream http://${EAX_VIEWS_UPSTREAM};
+        client_max_body_size 12m;
+        proxy_pass $upstream;
+    }
+
+    # MCP server (Streamable HTTP): no buffering, long-lived responses
+    location /mcp {
+        if (-f /eax-proxy/maintenance) { return 503; }   # D230
+        error_page 502 503 504 /eax-maintenance.json;
+        set $upstream http://${EAX_UP_API_8001};
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_set_header X-Forwarded-Host  $host;
+        proxy_set_header X-Forwarded-Port  ${EAX_HTTPS_PORT};
+        proxy_pass $upstream;
+        proxy_buffering off;
+        proxy_cache off;
+        proxy_read_timeout 3600s;
+    }
+
+    # OAuth discovery for the MCP remote connector (D483): answered by the MCP server, no sign-in
+    location /.well-known/oauth-protected-resource {
+        set $upstream http://${EAX_UP_API_8001};
+        proxy_set_header Host              $host;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_set_header X-Forwarded-Host  $host;
+        proxy_set_header X-Forwarded-Port  ${EAX_HTTPS_PORT};
+        proxy_pass $upstream;
+    }
+    location /.well-known/oauth-authorization-server {
+        set $upstream http://${EAX_UP_API_8001};
+        proxy_set_header Host              $host;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_set_header X-Forwarded-Host  $host;
+        proxy_set_header X-Forwarded-Port  ${EAX_HTTPS_PORT};
+        proxy_pass $upstream;
+    }
+
+    location /auth/ {
+        if (-f /eax-proxy/maintenance) { return 503; }   # D230
+        set $upstream http://${EAX_UP_KEYCLOAK_8080};
+        proxy_pass $upstream;
+    }
+
+    # Interactive terminals in containers (D214): a WebSocket to the operations helper's terminal port, which answers
+    # nothing else and only with a one-time ticket the API gives IT and Super Admins. Reached over the "terminal"
+    # network that only this proxy and the helper share. Sessions end on their own after the idle time (in the helper).
+    location /ops-terminal/ {
+        set $upstream http://${EAX_UP_OPS_8091};
+        rewrite ^/ops-terminal/(.*)$ /terminal/$1 break;
+        proxy_pass $upstream;
+        proxy_buffering off;
+        proxy_read_timeout 86400s;
+        proxy_send_timeout 86400s;
+    }
+
+    # While a backup is restored (D227) the screens ask here, not the API (which may be stopped): whether a restore runs
+    # (for the lock page; nothing secret) and, with the token only its starter has, its status and log.
+    location /ops-restore/ {
+        set $upstream http://${EAX_UP_OPS_8091};
+        rewrite ^/ops-restore/(.*)$ /restore/$1 break;
+        proxy_pass $upstream;
+        proxy_read_timeout 30s;
+        add_header Cache-Control "no-store" always;
+    }
+
+    location /drawio/ {
+        if (-f /eax-proxy/maintenance) { return 503; }   # D230
+        set $upstream http://${EAX_UP_DRAWIO_8080};
+        rewrite ^/drawio/(.*)$ /$1 break;
+        proxy_pass $upstream;
+    }
+}
+
+# ---- reports: Apache Superset, its own screens
+server {
+    listen 443 ssl;
+    listen 8080;
+    server_name reports.${EAX_HOSTNAME};
+    set $eax_refused "";
+    if ($eax_deny_site = 1) { set $eax_refused site; return 403 "This address may not reach EA Explorer.\n"; }   # R5.2
+    client_max_body_size 50m;
+
+    # ---- maintenance (D230)
+    error_page 502 503 504 /eax-maintenance.html;
+    location = /eax-maintenance.html { root /etc/nginx/eax; internal; add_header Cache-Control "no-store" always; add_header Retry-After 30 always; add_header Content-Security-Policy "default-src 'none'; script-src 'sha256-dwoW49CA7ccilEkNc60Wsoae7AEVlsllwvv8ays4s+w='; style-src 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'self'" always; add_header X-Content-Type-Options nosniff always; }
+    location = /eax-maintenance.json { root /etc/nginx/eax; internal; default_type application/json; add_header Cache-Control "no-store" always; }
+    location = /eax-unavailable-operations.json { root /etc/nginx/eax; internal; default_type application/json; add_header Cache-Control "no-store" always; }
+    location = /eax-unavailable-personal.json { root /etc/nginx/eax; internal; default_type application/json; add_header Cache-Control "no-store" always; }
+
+    location / {
+        if (-f /eax-proxy/maintenance) { return 503; }   # D230
+        set $upstream http://${EAX_UP_REPORTS_8088};
+        proxy_pass $upstream;
+    }
+}
+
+# ---- documents: Mayan EDMS, its own screens
+server {
+    listen 443 ssl;
+    listen 8080;
+    server_name docs.${EAX_HOSTNAME};
+    set $eax_refused "";
+    if ($eax_deny_site = 1) { set $eax_refused site; return 403 "This address may not reach EA Explorer.\n"; }   # R5.2
+    client_max_body_size 100m;
+
+    # ---- maintenance (D230)
+    error_page 502 503 504 /eax-maintenance.html;
+    location = /eax-maintenance.html { root /etc/nginx/eax; internal; add_header Cache-Control "no-store" always; add_header Retry-After 30 always; add_header Content-Security-Policy "default-src 'none'; script-src 'sha256-dwoW49CA7ccilEkNc60Wsoae7AEVlsllwvv8ays4s+w='; style-src 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'self'" always; add_header X-Content-Type-Options nosniff always; }
+    location = /eax-maintenance.json { root /etc/nginx/eax; internal; default_type application/json; add_header Cache-Control "no-store" always; }
+    location = /eax-unavailable-operations.json { root /etc/nginx/eax; internal; default_type application/json; add_header Cache-Control "no-store" always; }
+    location = /eax-unavailable-personal.json { root /etc/nginx/eax; internal; default_type application/json; add_header Cache-Control "no-store" always; }
+
+    location / {
+        if (-f /eax-proxy/maintenance) { return 503; }   # D230
+        set $upstream http://${EAX_UP_DMS_8000};
+        proxy_pass $upstream;
+    }
+}
+
+# ---- machine access with client certificates (phase 25, D366, D378): a port of its own (EAX_MTLS_PORT, 9443 unless set),
+# so people's browsers on the main site are never asked for a certificate. Any certificate is accepted here, self-signed
+# too, and handed to the API and the MCP server, which trust only the certificates a Super Admin or IT Admin uploaded on
+# System admin > Machine access (by their SHA-256 fingerprint). Tokens and API keys work here as well.
+server {
+    listen 9443 ssl;
+    server_name _;
+    set $eax_refused "";
+    if ($eax_deny_machine = 1) { set $eax_refused machine; return 403 "This address may not reach EA Explorer.\n"; }   # R5.2
+    if ($eax_place_refused != "") { set $eax_refused $eax_place_refused; return 403 "This address may not reach this part of EA Explorer.\n"; }
+    client_max_body_size 100m;
+    ssl_verify_client optional_no_ca;
+    ssl_verify_depth 3;
+
+    location = /eax-maintenance.json { root /etc/nginx/eax; internal; default_type application/json; add_header Cache-Control "no-store" always; }
+    location = /eax-unavailable-operations.json { root /etc/nginx/eax; internal; default_type application/json; add_header Cache-Control "no-store" always; }
+    location = /eax-unavailable-personal.json { root /etc/nginx/eax; internal; default_type application/json; add_header Cache-Control "no-store" always; }
+
+    location /api/ {
+        if (-f /eax-proxy/maintenance) { return 503; }   # D230
+        error_page 502 503 504 /eax-maintenance.json;
+        set $upstream http://${EAX_API_UPSTREAM};
+        proxy_set_header Host              $host:${EAX_MTLS_PORT};
+        proxy_set_header X-Real-IP         $remote_addr;
+        proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_set_header X-Forwarded-Host  $host;
+        proxy_set_header X-Forwarded-Port  ${EAX_MTLS_PORT};
+        proxy_set_header X-EAX-Client-Cert $ssl_client_escaped_cert;
+        proxy_pass $upstream;
+    }
+
+    location /api/v1/operations/ {   # the operations service (R2.27 part 2)
+        if (-f /eax-proxy/maintenance) { return 503; }   # D230
+        error_page 503 /eax-maintenance.json;
+        error_page 502 504 /eax-unavailable-operations.json;   # only this service is away: the rest works
+        set $upstream http://${EAX_OPERATIONS_UPSTREAM};
+        proxy_set_header Host              $host:${EAX_MTLS_PORT};
+        proxy_set_header X-Real-IP         $remote_addr;
+        proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_set_header X-Forwarded-Host  $host;
+        proxy_set_header X-Forwarded-Port  ${EAX_MTLS_PORT};
+        proxy_set_header X-EAX-Client-Cert $ssl_client_escaped_cert;
+        proxy_pass $upstream;
+    }
+
+    location = /api/v1/me {   # who am I and my roles: the main API. Exact, or nginx answers
+        # /api/v1/me with a 301 to /api/v1/me/ below, the personal service answers 404 and no role shows
+        if (-f /eax-proxy/maintenance) { return 503; }   # D230
+        error_page 502 503 504 /eax-maintenance.json;
+        set $upstream http://${EAX_API_UPSTREAM};
+        proxy_set_header Host              $host:${EAX_MTLS_PORT};
+        proxy_set_header X-Real-IP         $remote_addr;
+        proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_set_header X-Forwarded-Host  $host;
+        proxy_set_header X-Forwarded-Port  ${EAX_MTLS_PORT};
+        proxy_set_header X-EAX-Client-Cert $ssl_client_escaped_cert;
+        proxy_pass $upstream;
+    }
+    location /api/v1/me/ {   # the personal data service (R2.53)
+        if (-f /eax-proxy/maintenance) { return 503; }   # D230
+        error_page 503 /eax-maintenance.json;
+        error_page 502 504 /eax-unavailable-personal.json;   # only this service is away: the rest works
+        set $upstream http://${EAX_PERSONAL_UPSTREAM};
+        proxy_set_header Host              $host:${EAX_MTLS_PORT};
+        proxy_set_header X-Real-IP         $remote_addr;
+        proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_set_header X-Forwarded-Host  $host;
+        proxy_set_header X-Forwarded-Port  ${EAX_MTLS_PORT};
+        proxy_set_header X-EAX-Client-Cert $ssl_client_escaped_cert;
+        proxy_pass $upstream;
+    }
+
+    location /mcp {
+        if (-f /eax-proxy/maintenance) { return 503; }   # D230
+        error_page 502 503 504 /eax-maintenance.json;
+        set $upstream http://${EAX_UP_API_8001};
+        proxy_set_header Host              $host:${EAX_MTLS_PORT};
+        proxy_set_header X-Real-IP         $remote_addr;
+        proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_set_header X-Forwarded-Host  $host;
+        proxy_set_header X-Forwarded-Port  ${EAX_MTLS_PORT};
+        proxy_set_header X-EAX-Client-Cert $ssl_client_escaped_cert;
+        proxy_pass $upstream;
+        proxy_buffering off;
+        proxy_cache off;
+        proxy_read_timeout 3600s;
+    }
+
+    location / {
+        return 404;
+    }
+}
