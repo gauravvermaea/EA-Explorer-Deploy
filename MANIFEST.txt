@@ -78,7 +78,7 @@ b2bda0e955d38126  dr/eax-dr.cmd
 09433ff9c2cc3646  dr/eax-dr.ps1
 261e65ffe8239a0d  dr/eax-dr.sh
 6057ff17d58d6a6b  dr/eax-drill.cmd
-9d51fae3610f317a  dr/eax-drill.ps1
+0bca284858c38f3d  dr/eax-drill.ps1
 2ebafdd1a7c79d0b  dr/eax-drill.sh
 5148e0914b7f56d4  eax
 4579fecb75c021ef  eax-deploy.cmd
@@ -113,7 +113,7 @@ be340afcffac4a44  eaxcli/estate.py
 e34be6275cf3baa0  eaxcli/estimate_cli.py
 08c8d83f142c9843  eaxcli/fullreport.py
 c3529bffcc81bf16  eaxcli/help.py
-2da6947c1c302afd  eaxcli/help.txt
+f1b949e26db62dd5  eaxcli/help.txt
 f79851e969608bfb  eaxcli/hostname.py
 81fbdc340c0ca3f5  eaxcli/images.py
 b574133419ff6396  eaxcli/info.py
@@ -122,7 +122,7 @@ b574133419ff6396  eaxcli/info.py
 9abd048ff4ff806b  eaxcli/jobs_cli.py
 64e6bd0115ebe446  eaxcli/logkeep.py
 735b65cee889e698  eaxcli/logs_cli.py
-1b93b0499620a63c  eaxcli/main.py
+c864329d82bcc829  eaxcli/main.py
 2b84c10422c78712  eaxcli/measure.py
 c0d4c8869fe83a9a  eaxcli/menu.py
 ab8871ac095ed228  eaxcli/optimise_cli.py
