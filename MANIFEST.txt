@@ -175,10 +175,11 @@ ceb1b9432a2ff7ba  guides/cloud.md
 33a470ead4a5e9ef  guides/jenkins.md
 01104faa31e0c0e7  guides/passwords.md
 ec3794554b4d1ee3  guides/testing.md
-6f2aff57659ec1fe  index.html
+13b66dbb172812f2  index.html
 ee202cdf88a226ec  install.sh
 3e16901375b8a1e4  library/templates/own/README.md
 2e8cb0a0ccafefca  library/templates/togaf/.gitignore
 09cd7d6826e7d86c  library/templates/togaf/README.md
 01d741a4ae8f9259  releases/LATEST.md
 831b2adf7705894f  services/api/version.toml
+4793be2f2a89f296  sitemap.xml
