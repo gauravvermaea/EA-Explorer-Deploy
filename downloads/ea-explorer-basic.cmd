@@ -4,7 +4,7 @@ if /i "%~1"=="/silent" powershell -NoProfile -ExecutionPolicy Bypass -STA -Comma
 start "" /min powershell -NoProfile -ExecutionPolicy Bypass -STA -WindowStyle Hidden -Command "try { Invoke-Expression ([IO.File]::ReadAllText('%~f0')) } catch { ($_ | Out-String) | Set-Content (Join-Path $env:TEMP 'ea-explorer-basic-error.log'); Add-Type -AssemblyName System.Windows.Forms; [Windows.Forms.MessageBox]::Show('The EA Explorer basic install stopped: ' + $_.Exception.Message + [Environment]::NewLine + [Environment]::NewLine + 'The details: ' + (Join-Path $env:TEMP 'ea-explorer-basic-error.log'), 'EA Explorer') | Out-Null; exit 1 }"
 exit /b
 #>
-# EA Explorer 14.5.0: the basic install on this computer (the laptop setup, no questions). Written by EA Explorer's
+# EA Explorer 14.8.0: the basic install on this computer (the laptop setup, no questions). Written by EA Explorer's
 # deploy page (https://github.com/gauravvermaea/EA-Explorer-Deploy); it holds no password. It installs what is missing, gets EA Explorer, starts it, runs
 # the smoke test, shows the passwords and opens the browser; the full test is a button at the end.
 # /silent [folder] (eax test release, D980; a script of your own): no window, no question, no browser; each step
@@ -14,7 +14,7 @@ Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 try { Add-Type -Namespace EaxWin -Name Native -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetProcessDPIAware();'; [EaxWin.Native]::SetProcessDPIAware() | Out-Null } catch { }
 [Windows.Forms.Application]::EnableVisualStyles()
 
-$Version = "14.5.0"
+$Version = "14.8.0"
 $Silent = $env:EAX_BASIC_SILENT -eq "1"
 $Folder = $(if ($env:EAX_BASIC_FOLDER) { $env:EAX_BASIC_FOLDER } else { Join-Path $env:USERPROFILE "EA-Explorer" })
 $Zip = "https://github.com/gauravvermaea/EA-Explorer-Deploy/archive/refs/heads/main.zip"

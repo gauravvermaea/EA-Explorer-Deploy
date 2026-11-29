@@ -1,6 +1,6 @@
 # EA Explorer: deploy it
 
-**EA Explorer 14.5.0** is an open-source enterprise architecture repository: models, projects, documents,
+**EA Explorer 14.8.0** is an open-source enterprise architecture repository: models, projects, documents,
 reports and an AI assistant (MCP), in Docker. This repository holds **only how to run it**: no source code. Everything
 here is made from the code repository's release, and the images are published from there.
 
@@ -10,7 +10,7 @@ here is made from the code repository's release, and the images are published fr
 | **The deploy page**: answer a few questions, get your own script (this repository's website, [index.html](index.html)) | https://gauravvermaea.github.io/EA-Explorer-Deploy/ |
 | **The code**: source, issues, contributing, the full documentation | https://github.com/gauravvermaea/EA-Explorer |
 | **The website**: how to use it, the books, every guide | https://gauravvermaea.github.io/EA-Explorer/ |
-| **The images** | GitHub's registry: `ghcr.io/gauravvermaea/eaexplorer-<image>:14.5.0` ([which images, and what we changed](guides/images.md)) |
+| **The images** | GitHub's registry: `ghcr.io/gauravvermaea/eaexplorer-<image>:14.8.0` ([which images, and what we changed](guides/images.md)) |
 
 **Just trying it on this computer?** Download the basic install and run it, no questions:
 [for Windows](https://gauravvermaea.github.io/EA-Explorer-Deploy/downloads/ea-explorer-basic.cmd) (double-click it) or

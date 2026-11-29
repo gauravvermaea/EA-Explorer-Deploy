@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# EA Explorer 14.5.0: the basic install on this computer (the laptop setup, no questions). Run: bash ea-explorer-basic.sh
+# EA Explorer 14.8.0: the basic install on this computer (the laptop setup, no questions). Run: bash ea-explorer-basic.sh
 # Written by the deploy page; it holds no password.
 set -euo pipefail
 # --silent [folder] (eax test release, D980; a script of your own): no question, no browser, the passwords not shown;

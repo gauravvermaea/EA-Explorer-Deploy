@@ -1,4 +1,4 @@
-# Deploying EA Explorer 14.5.0
+# Deploying EA Explorer 14.8.0
 
 > **Giving eax a command.** eax runs in its own container. From EA Explorer's folder, log into it first:
 > `./eax shell` (the prompt says `eax:`; `exit` leaves), then type the commands below, as `eax <command>`.

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# EA Explorer 14.5.0: a new installation on THIS machine (Linux or macOS), from the deploy repository (D973).
+# EA Explorer 14.8.0: a new installation on THIS machine (Linux or macOS), from the deploy repository (D973).
 # Made by EA Explorer's tools/deploy_repo.py: change it there. The deploy page (https://github.com/gauravvermaea/EA-Explorer-Deploy) writes a script made
 # for your case (a remote server, mount points, a managed database, Jenkins); this one is the plain local install.
 #
