@@ -69,8 +69,8 @@ a7d80ed0580d44ce  deploy/superset/reports-start.sh
 6e78789546c93e68  deploy/templates/eaexplorer.laptop.env
 7e5b3de7431a1c9f  deploy/templates/eaexplorer.server.env
 ae7e9860654b9bbb  docker-compose.yml
-a24f853c1ff17ba1  downloads/ea-explorer-basic.cmd
-d07d2b7802483613  downloads/ea-explorer-basic.sh
+7b6faff0d55d58b0  downloads/ea-explorer-basic.cmd
+6a6fa091d2f74575  downloads/ea-explorer-basic.sh
 e5c2eef1cee795f9  dr/README.md
 dd44c60c1a86fc68  dr/dr-common.ps1
 bde17980b95cb00d  dr/dr-common.sh
@@ -78,15 +78,15 @@ b2bda0e955d38126  dr/eax-dr.cmd
 09433ff9c2cc3646  dr/eax-dr.ps1
 261e65ffe8239a0d  dr/eax-dr.sh
 6057ff17d58d6a6b  dr/eax-drill.cmd
-7d6866d2335bf0a9  dr/eax-drill.ps1
-952d81debe40a4ca  dr/eax-drill.sh
+9d51fae3610f317a  dr/eax-drill.ps1
+2ebafdd1a7c79d0b  dr/eax-drill.sh
 5148e0914b7f56d4  eax
 4579fecb75c021ef  eax-deploy.cmd
 92dd3d62398a87c2  eax-deploy.ps1
 4a08ee1b32777596  eax-deploy.sh
 94d2649b535cd354  eax.cmd
-d52fc737dacbc7bd  eax.ps1
-97bfc09906ac7136  eax.sh
+12776ccf9983f3c3  eax.ps1
+aba030440588c0d9  eax.sh
 f3ffddf5312aa6d4  eaxcli/__init__.py
 e311258cc6f05746  eaxcli/access.py
 c943d64534db4ba4  eaxcli/allow_cli.py
@@ -113,7 +113,7 @@ be340afcffac4a44  eaxcli/estate.py
 e34be6275cf3baa0  eaxcli/estimate_cli.py
 08c8d83f142c9843  eaxcli/fullreport.py
 c3529bffcc81bf16  eaxcli/help.py
-3b68d27c075ae8c8  eaxcli/help.txt
+2da6947c1c302afd  eaxcli/help.txt
 f79851e969608bfb  eaxcli/hostname.py
 81fbdc340c0ca3f5  eaxcli/images.py
 b574133419ff6396  eaxcli/info.py
@@ -122,7 +122,7 @@ b574133419ff6396  eaxcli/info.py
 9abd048ff4ff806b  eaxcli/jobs_cli.py
 64e6bd0115ebe446  eaxcli/logkeep.py
 735b65cee889e698  eaxcli/logs_cli.py
-bc2a7b32b8efbf78  eaxcli/main.py
+1b93b0499620a63c  eaxcli/main.py
 2b84c10422c78712  eaxcli/measure.py
 c0d4c8869fe83a9a  eaxcli/menu.py
 ab8871ac095ed228  eaxcli/optimise_cli.py
@@ -132,7 +132,7 @@ ba6110458b983b2d  eaxcli/packs.py
 9d0dc2c2c6c9c963  eaxcli/preflight.py
 5cd51550a5fa0140  eaxcli/problems.py
 3a071de3af81b449  eaxcli/release_test.py
-d59de9631688f519  eaxcli/releases.py
+9f0d87bcc146d4b3  eaxcli/releases.py
 3f28009dab8fa988  eaxcli/reset_survival.py
 a464714f98fe833d  eaxcli/schedule_cli.py
 9ca2e666b8a7770b  eaxcli/schedules.py
@@ -147,7 +147,9 @@ b383419e39bb5967  eaxcli/site_cli.py
 887fbe522a94d83b  eaxcli/sonar.py
 ea68b614ae54021c  eaxcli/stack.py
 8f04d8d5f7443fe7  eaxcli/ticket_cli.py
-bd49fafbd18ae057  eaxcli/updater.py
+c265cdb5bb0f0ee9  eaxcli/updater.py
+b059fb18daea535c  eaxcli/upgrade.py
+aa0b52ef16d6b9a9  eaxcli/upgrade_test.py
 50ef2e9d119cabf3  eaxcli/webconsole.py
 b6b94175ddfb2099  eaxpy.cmd
 a69461584e7b949e  eaxpy.ps1
@@ -159,7 +161,7 @@ b7711cbc5035fb23  eaxpy.py
 33a470ead4a5e9ef  guides/jenkins.md
 01104faa31e0c0e7  guides/passwords.md
 ec3794554b4d1ee3  guides/testing.md
-5b0674216f3e9c97  index.html
+1f8b43ae4db05ea7  index.html
 ee202cdf88a226ec  install.sh
 3e16901375b8a1e4  library/templates/own/README.md
 2e8cb0a0ccafefca  library/templates/togaf/.gitignore
