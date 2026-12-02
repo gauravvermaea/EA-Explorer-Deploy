@@ -1,58 +1,47 @@
-# EA Explorer 14.8.0: Releases 14.6, 14.7 and 14.8
+# EA Explorer 14.10.1: what the full tests found, put right
 
-Three releases in one version (built 27 and 28 Nov 2026; **accepted 28 Nov 2026**, the owner: "Lets accept 14.6, 7
-and 8"): ArchiMate's domain inside the database too, with each item's ArchiMate version (14.6); Monte Carlo simulation
-(14.7); and EA Explorer published as ready-made images with a repository of its own for deploying it (14.8).
+Accepted on 2 Dec 2026 (the owner: "Lets accept this release and publish it"). 14.10.0 brought EA Explorer to AWS and
+Azure; this release is the testing that followed it: every screen, workflow and API call tested end to end, and what
+those tests found put right (D998 to D1058). It upgrades in place from 14.10.0 (`eax upgrade`); migrations 0131 and
+0132 run with it (the self-test's new suites, and the version).
 
-**Before updating: a breaking change.** 14.6 names ArchiMate's "layer" "domain" inside the database from its first
-migration on, so an installation of 14.5 or earlier is not upgraded in place: take a backup (`eax backup
-before-14.8.0`), then `eax clean-restart --wait-all`, then restore your content from an application backup (`eax
-restore-app <run>`) and run `eax test smoke`. Migration 0128 records the version only.
+## What you will notice
 
-## 14.6: the domain inside, standard versions, backups checked
+- **Plain error messages, where you are looking** (D1007, D1008): a refusal says what to do, at the top of the form with
+  a red pointer to the field; every error message of the screens and the API is tested.
+- **Every greyed button says why** (D1009), and every form points at what it still needs.
+- **Send for approval says it was sent** on a project's Sign-off tab (D1049).
+- **OCR is a setting in the config file** (`EAX_DOCUMENTS_OCR`), read before the industry packs load, and shown in the
+  header's start-up list (D1035); switched on, its progress shows at once (D1047).
+- **Site pairing, easier to try** (D1000 to D1003): `eax sync-demo` shows a pairing working, pairing with
+  https://localhost works, a pairing opens and its key copies with a word to say so, and a DR sync also carries each
+  person's uncommitted changes, as their own.
+- **System admin › Tools › Setup is the deploy page** (D1028), with its Setup guides.
+- **Application backups and restores** (D1032, D1033): one part's database error no longer stops a backup, and a change
+  to an entity added before it is no clash on restore.
 
-- **Domain everywhere**: the tables, columns, report functions and code say domain, as the screens always did (D941,
-  D964).
-- **Which ArchiMate version each item belongs to**: domains, element types, relationship types and allowed
-  relationships each carry their ArchiMate version (4.0 for now), copied with a model and carried in a model package
-  (D965, D969). The New model form asks which ArchiMate version (4.0 only for now, D966).
-- **Every backup checked by its fingerprint**: each file's SHA-256 written with it, checked after it is made and before
-  any restore; `eax check-backup [latest|all|<run>|<file>]` checks any backup and changes nothing (D968).
-- **One model or one project from the command line**: `eax model-backup`, `eax project-backup`, `eax
-  restore-project`, and `eax app-backup --models <names> --projects <names>` (D970).
-- **Tested**: `eax test backup-cases`, every model and project backup and restore case by case through the commands,
-  compared by fingerprint, scheduled backups too, in every full test (D971); the OData feed checked against the
-  database (D972).
+## Testing (for the people who run EA Explorer)
 
-## 14.7: Monte Carlo simulation
+- **`eax test full` tests the site first** (site mirror, every safe eax command, OCR), then what stops, copies or installs
+  it (backups and restores, the backup cases, the DR drill, the release and upgrade tests) (D1041, D1057); its summary
+  has a line a step (failed of total, % passed, start, end and time) and a card for each part (D1042, D1043, D1045). A
+  step that only ran out of time is a warning, not a failure (D1040).
+- **The story** (D1026): one connected story through the screens, six people taking turns, from setting up the team to
+  an approved architecture vision; part of the full test, with its own tab (System admin › Self-test › Story).
+- **API scenarios** (D1019, D1022): each screen's and workflow's API calls in order, positive and negative, each read back
+  field by field.
+- **The OCR suite** (`eax test ocr`, D1044), a journey for every pop-up (D1010), the organisation's calendar and its
+  published link (D1023, D1024), `eax clean-restart-full-test` (D1013).
+- **No test runs by itself** (D1017): scheduled tests and the tests after an install are off until someone turns them
+  on. SonarQube stops once its scan is done (D1011).
 
-Ranges instead of single numbers, run 10,000 times by EA Explorer (D957 to D962): how likely the roadmap is by a date
-and which work packages are most often on the critical path; an option's net value over the years and the chance it is
-positive; the year's risk losses from the risk register, before and after controls; and the chance each scenario
-option is the best. In a project's Monte Carlo tab and its report, and as MCP tools your own AI can call; the same seed
-gives the same answer.
+## Known
 
-## 14.8: published images and a deploy repository
+- The backup cases' fix (D1058: a scheduled backup is waited for until it is written) and tonight's clean full test
+  were not yet run when the release was accepted; what they find is fixed in 14.10.x.
+- One question open: whether Add a document waits by itself while a project's repository is still being built (D1048).
+- AWS and Azure: as in 14.10.0, not yet run by the project in a real account (try it in an account of its own first).
 
-- **Our own images published** to GitHub's registry (ghcr.io/gauravvermaea/eaexplorer-<image>), for Intel/AMD and
-  ARM, by GitHub Actions: api, web, backup, library, views, ops, drawio, superset, jenkins, testrunner and eax;
-  PostgreSQL, Keycloak, Valkey, nginx, Mayan and the rest used as their makers publish them, each version pinned
-  ([docs/images.md](../docs/images.md): what is ours and what we changed, D973).
-- **[EA-Explorer-Deploy](https://github.com/gauravvermaea/EA-Explorer-Deploy)**: only how to run EA Explorer (no
-  source), made from this repository by `tools/deploy_repo.py`; its compose files only pull, and compose files for
-  advanced users are there too (D973, D978).
-- **[The deploy page](https://gauravvermaea.github.io/EA-Explorer-Deploy/)**: tiles, each a wizard that writes a script
-  for your case: Basic install (no questions: one file for Windows, double-clicked, and one for Linux and macOS),
-  Advanced install (a server, mount points, the database), Backup and restore, Disaster recovery, Commands, Jenkins, a
-  Docker console, Books and guides, and testing an installation. No script holds a password (D974, D977, D979).
-- **eax in its own container**: in the deploy repository eax runs in its container on Linux and macOS (`./eax shell`
-  logs into it); `eax logins --admins` and `eax logins` show the passwords on the screen only, never in a log, and the
-  audit log keeps who looked (D975, D976, D981).
-- **`eax test release`**, in every full test after the DR drill: the release images built as GitHub Actions builds
-  them, the deploy repository made beside this folder, the basic install run there silently with its smoke test, then
-  everything removed and this installation started again (D980).
+## Decisions
 
-## Still to run (the owner)
-
-The backup and restore cases, the UI and reports suites and the dev check again after a clean restart, `eax test
-release`, the images published once and made public, and the basic install on Windows and Linux (docs/todo.md).
+D998 to D1058; D1061 (this release).

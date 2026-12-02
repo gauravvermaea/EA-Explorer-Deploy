@@ -258,6 +258,8 @@ services:
       - ${EAX_PACKS_DIR:-./work/packs}:/data/packs-extra:ro
       # EA Explorer's own documents of the running version, for the Documentation page (D550)
       # for the AI's documentation tools (R9.3, D796): the printed guides' PDFs and the on-screen help
+      # the manual test pack (manual-tests/, owner, 29 Nov 2026): System admin > Self-test > Manual tests reads its steps
+      - ./manual-tests:/data/manual-tests:ro
     networks: [frontend, backend]
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://localhost:8000/api/health').status==200 else 1)"]
@@ -305,8 +307,6 @@ services:
     depends_on:
       db:
         condition: service_healthy
-    volumes:
-      # the running version's documents, kept as the "EA Explorer documentation" folder at every start (D550)
     networks: [frontend, backend]
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://localhost:8100/api/library/v1/health').status==200 else 1)"]

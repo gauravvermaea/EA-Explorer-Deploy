@@ -146,15 +146,22 @@ def narrowed(rest: list[str]) -> bool:
     return bool(suites - {"all"}) or any(a.split("=", 1)[0] in NARROW for a in rest)
 
 
+STEP_TIMES: dict[str, tuple[float, float]] = {}   # each step's start and end (owner, 1 Dec 2026, 14:28, D1045)
+
+
 def full_step(title: str, run) -> tuple[str, bool, str]:
-    """One step of the full test: (title, passed, why not); a step that breaks never stops the next one."""
+    """One step of the full test: (title, passed, why not); a step that breaks never stops the next one. Its start and
+    end are kept in STEP_TIMES for the summary."""
     say(f"\n=== the full test: {title}")
+    t0 = time.time()
     try:
         code = run()
     except Failure as exc:
         return title, False, str(exc)
     except Exception as exc:  # noqa: BLE001 - said, and the next step runs
         return title, False, f"{type(exc).__name__}: {exc}"
+    finally:
+        STEP_TIMES[title] = (t0, time.time())
     return title, code in (0, None), "" if code in (0, None) else f"ended with {code}"
 
 
@@ -192,7 +199,7 @@ def full_summary(steps: list[tuple[str, bool, str]], began: float | None = None,
         try:
             from . import fullreport
             who = os.environ.get("USERNAME") or os.environ.get("USER") or ""
-            summary = fullreport.gather(WORK / "tests", began, steps, version=version(), by=who)
+            summary = fullreport.gather(WORK / "tests", began, steps, version=version(), by=who, times=STEP_TIMES)
             folder = fullreport.write(WORK / "tests", summary)
             say(f"The summary page: {folder / 'index.html'} (System admin > Self-test > Summary)")
             (keep or (lambda f: stack.interactive(["api", "python", "-m", "eax.testing.cli", "full-save"], [f])))(folder.name)
@@ -268,14 +275,18 @@ def _remove(p: Path) -> None:
 
 
 def clean(command: str, rest: list[str], wait_all: bool) -> int:
-    """clean-run, clean-debug, clean-restart: cleanup --all --yes, init, then up or debug, each a run of its own."""
+    """clean-run, clean-debug, clean-restart: cleanup --all --yes, init, then up or debug, each a run of its own;
+    clean-restart-full-test: clean-restart --wait-all, up to an hour more for the sample data, then test full (D1013)."""
     words = [w for w in rest if not w.startswith("--")]
     kind_ = words[0] if words else "laptop"
     # --certificate or --password passed on to init (R11.2): without either, init keeps the choice made before
     modes = [m for m in ("--certificate", "--password") if m in rest]
     last = ["debug" if command == "clean-debug" else "up", *(["--wait-all"] if wait_all else [])]
     steps = [["cleanup", "--all", "--yes"], ["init", kind_, *modes], last]
-    if command == "clean-restart":
+    full_test = command == "clean-restart-full-test"
+    if full_test:
+        steps[-1] = ["up", "--wait-all"]
+    if command in ("clean-restart", "clean-restart-full-test"):
         if ENV_FILE.exists():
             steps.insert(0, ["down"])
         else:
@@ -288,6 +299,15 @@ def clean(command: str, rest: list[str], wait_all: bool) -> int:
         if code != 0:
             say(f"ERROR: {EAX} {' '.join(step)} failed (exit {code}); {command} stopped there.", "red")
             return code
+    if full_test:                              # then up to an hour more for the sample data, then test full (D1013)
+        say("")
+        say(f"=== waiting for the sample data and the rest to load (up to 60 minutes more), then {EAX} test full", "cyan")
+        stack.wait_all(60)
+        os.environ.pop("EAX_BUILD_PULL", None)
+        step = ["test", "full", *[a for a in rest if a.startswith("--") and a not in ("--certificate", "--password")]]
+        say("")
+        say(f"=== {EAX} {' '.join(step)}", "cyan")
+        return run_self(step)
     return 0
 
 
@@ -560,6 +580,11 @@ def dispatch(command: str, rest: list[str], wait_all: bool) -> None:
     elif command == "down":
         compose(["down"])
         stack.remove_extras()        # the test, scan and platform containers too (owner, 19 Nov 2026, 05:45)
+    elif command == "backup" and rest[:1] == ["nightly"] and stack.test_running():
+        # the scheduled backup waits while a test runs (D1014): it would stop and start what the test uses
+        say(f"{stack.test_running()} is running: tonight's scheduled backup is left out (the next one runs at its "
+            f"time; {EAX} backup takes one now).", "yellow")
+        return 0
     elif command == "backup":
         need_backups()
         stack.backup_helpers()
@@ -653,6 +678,9 @@ def dispatch(command: str, rest: list[str], wait_all: bool) -> None:
     elif command == "test" and rest[:1] == ["release"]:   # the release as people get it, like the DR drill (D980)
         from . import release_test
         return release_test.main(rest[1:])
+    elif command == "test" and rest[:1] == ["ocr"]:   # the OCR suite, on its own, never in the full test (D1044)
+        from . import ocr_test
+        return ocr_test.main(rest[1:])
     elif command == "test" and rest[:1] == ["backup-cases"]:   # the backup and restore use cases from the command line (D971)
         from . import backup_cases
         return backup_cases.main(rest[1:])
@@ -673,10 +701,19 @@ def dispatch(command: str, rest: list[str], wait_all: bool) -> None:
             # the full test from the command line does everything but the benchmark (owner, 21 Nov 2026, 13:06: "can dev
             # check be part pf full test along with sonar this way one full test will do everything excpt performance
             # ttest. Its ok if we can only do this from command line"; D823): the dev check first (its unit tests'
-            # coverage joins the run's own, D807), the self-test with the attack test, the backup and restore test,
-            # SonarQube; --no-dev-check and --no-sonar leave one out; then the DR drill (R9.10), --no-dr leaves it out
+            # coverage joins the run's own, D807), the self-test with the attack test, SonarQube, the site mirror, every
+            # safe eax command; then the backup and restore test and cases, the DR drill (R9.10), the release and upgrade
+            # tests (D1041); --no-dev-check, --no-sonar, --no-mirror, --no-commands, --no-dr, --no-release, --no-upgrade
             steps: list[tuple[str, bool, str]] = []
             began = time.time()                       # each step's files made since then go on the summary page (D825)
+            if last:                                  # SonarQube left behind by a run cut off before: removed (D1011)
+                import atexit
+
+                from . import sonar as _sonar
+                _sonar.after_tests()
+                atexit.register(_sonar.after_tests)    # and at the end however it ends: a failure, Ctrl+C
+                stack.mark_full_test(True)             # a scheduled backup waits until it has finished (D1014)
+                atexit.register(stack.mark_full_test, False)
             no_sonar, no_dr, no_release = "--no-sonar" in rest, "--no-dr" in rest, "--no-release" in rest
             part = last and narrowed(rest)            # only part of the self-test: no backup and restore, Sonar or DR
             if part:
@@ -689,8 +726,13 @@ def dispatch(command: str, rest: list[str], wait_all: bool) -> None:
                 steps.append(full_step("dev check", lambda: dev_cli_main(["check"])))
             no_upgrade = "--no-upgrade" in rest       # the upgrade test (R22.12, D982); left out inside a DR copy
             no_commands = "--no-commands" in rest     # every safe eax command (R9.14), last (D992); its pipelines are tested on their own
+            no_mirror = "--no-mirror" in rest         # the site mirror both ways with the simulator (owner, 29 Nov 2026, 11:52)
+            no_ocr = "--no-ocr" in rest               # the OCR suite (owner, 1 Dec 2026, 20:00: "add ocr to full test", D1057)
             rest = [a for a in rest if a not in ("--no-dev-check", "--no-sonar", "--no-dr", "--no-release", "--no-upgrade",
-                                                 "--no-commands")]
+                                                 "--no-commands", "--no-mirror", "--no-ocr")]
+            # a self-test already running (one a schedule started, run 7: the 08:00 smoke test): waited for, never
+            # run beside it; building the runner again would end it, and two runs share the test data (D1016)
+            stack.wait_for_self_test(say)
             # always prepare the runner first (D584): seconds when it is current, rebuilt when the code or version changed
             say("Preparing the test runner... (the first time about 5 to 15 minutes; seconds when it is current)")
             if stack.published_images_wanted():       # an installation from the deploy repository: pulled (D973)
@@ -699,20 +741,34 @@ def dispatch(command: str, rest: list[str], wait_all: bool) -> None:
                 stack.compose(["--profile", "test", "build", "testrunner"])
             stack.backup_helpers()
             failed = None
+            t_self = time.time()
             try:
                 stack.interactive([*ops, "test"], [*rest, "--version", version()])
             except Failure as exc:
                 failed = exc
+            STEP_TIMES["self-test"] = (t_self, time.time())
             if last:
                 steps.append(("self-test", failed is None, str(failed or "")))
+                # first what tests the site as it runs, then what stops, copies or installs it (owner, 1 Dec 2026, 13:31:
+                # "the tests on the site are done first including mirroring and stuff and we do the backup restore,
+                # deployment new site etc later", D1041)
+                if not no_sonar and not part:
+                    from . import sonar as sonar_
+                    steps.append(full_step("SonarQube scan", lambda: sonar_.main([])))
+                if not no_mirror and not part:    # the site pairing both ways against the simulator, nothing committed
+                    from . import sync_sim
+                    steps.append(full_step("site mirror test", lambda: sync_sim.main(["site-mirror"])))
+                if not no_commands and not part:  # every safe eax command run for real (R9.14; owner, 29 Nov 2026, D992)
+                    from . import command_tests
+                    steps.append(full_step("every safe eax command", lambda: command_tests.run([])))
+                if not no_ocr and not part:       # the OCR suite on the site as it runs, nothing switched (D1044, D1057)
+                    from . import ocr_test
+                    steps.append(full_step("OCR test", lambda: ocr_test.main([])))
                 if not part:
                     steps.append(full_step("backup and restore test", lambda: backup_restore.main([])))
                     # then every model, project and scheduled backup case (D971)
                     from . import backup_cases
                     steps.append(full_step("backup and restore cases", lambda: backup_cases.main([])))
-                if not no_sonar and not part:
-                    from . import sonar as sonar_
-                    steps.append(full_step("SonarQube scan", lambda: sonar_.main([])))
                 if not no_dr and not part:
                     steps.append(full_step("DR drill", dr_drill))
                 if not no_release and not part:   # the release images and the basic install, as people get them (D980)
@@ -721,9 +777,8 @@ def dispatch(command: str, rest: list[str], wait_all: bool) -> None:
                 if not no_upgrade and not part:   # the release before upgraded to this candidate and back (R22.12, D982)
                     from . import upgrade_test
                     steps.append(full_step("upgrade test", lambda: upgrade_test.main([])))
-                if not no_commands and not part:  # every safe eax command run for real (R9.14; owner, 29 Nov 2026, D992)
-                    from . import command_tests
-                    steps.append(full_step("every safe eax command", lambda: command_tests.run([])))
+                _sonar.after_tests()               # SonarQube stops once the tests are done (D1011)
+                stack.mark_full_test(False)
                 return full_summary(steps, began)
             if failed:
                 raise failed
@@ -795,7 +850,7 @@ def main(argv: list[str]) -> int:
     wait_all = "--wait-all" in rest
     rest = [a for a in rest if a != "--wait-all"]
     try:
-        if command in ("clean-run", "clean-debug", "clean-restart"):
+        if command in ("clean-run", "clean-debug", "clean-restart", "clean-restart-full-test"):
             return clean(command, rest, wait_all)
         if command == "restart":
             return restart(wait_all)
@@ -841,8 +896,16 @@ def main(argv: list[str]) -> int:
         if command == "schedule":               # scheduled eax commands (D559): persist/schedules.json, every form
             from . import schedule_cli
             return schedule_cli.main(rest)
+        if command == "sync-sim" or (command == "test" and rest[:1] == ["site-mirror"]):   # the site mirror simulator
+            from . import sync_sim  # and its automated test (owner, 29 Nov 2026, 11:51 and 11:52)
+            return sync_sim.main(rest)
+        if command == "sync-demo":               # site pairing shown live (owner, 29 Nov 2026, 17:15; docs/sync-demo.md)
+            from . import sync_demo
+            return sync_demo.main(rest)
         if command == "test" and "--url" in rest:   # checks over an address from here (Release 14.10, D995); without
-            from . import remote_test                # --url, eax test is exactly as before (owner, 29 Nov 2026, 09:28)
+            from . import (
+                remote_test,  # --url, eax test is exactly as before (owner, 29 Nov 2026, 09:28)
+            )
             return remote_test.main(rest)
         if command == "test" and "--reset-survival" in rest:   # settings outlive a real reset (D561): runs here
             from . import reset_survival

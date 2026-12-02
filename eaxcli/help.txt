@@ -67,6 +67,14 @@ $ {eax} clean-restart
 $ {eax} clean-restart laptop --certificate
 $ {eax} clean-restart --wait-all
 
+### clean-restart-full-test [laptop|server] [--certificate|--password] [--no-dev-check] [--risky]
+> clean-restart, waits until everything has loaded, then test full. DELETES everything. Does not ask.
+For a test night in one command: clean-restart --wait-all, then up to an hour more for the sample data and the rest
+to load, then test full with the options given (--no-dev-check, --risky and the other test full options). The full
+test runs whatever the wait ended with: a part that did not load shows in its results.
+$ {eax} clean-restart-full-test
+$ {eax} clean-restart-full-test --no-dev-check
+
 ### clean-run [laptop|server] [--certificate|--password] [--wait-all]
 > DELETES everything (databases included), then starts fresh: cleanup --all, init, up. Does not ask.
 Like clean-restart, it fetches the current base images first and rebuilds our images on them; --certificate or
@@ -500,7 +508,7 @@ $ {eax} import --all
 > Checks that Docker is running and the config and compose files are valid. Starts nothing.
 $ {eax} check
 
-### test [smoke|full|jobs|mcp|reports|security|performance|attack|sonar [--keep|--open|--reset]|backup|backup-restore|restore|jenkins [--only NAMES]|commands [--only NAMES]|failed [run] [--warnings]|watch [run] [--log|--browser]|stop [run]|api <method> <path>|delete <run|all> [--older-than DAYS]|prune <run|full-N|all> [--older-than DAYS]|summary [full-N]|clean] [--yes]
+### test [smoke|full|api-scenario|story|jobs|mcp|reports|security|performance|attack|sonar [--keep|--open|--reset]|backup|backup-restore|restore|jenkins [--only NAMES]|commands [--only NAMES]|failed [run] [--warnings]|watch [run] [--log|--browser]|stop [run]|api <method> <path>|delete <run|all> [--older-than DAYS]|prune <run|full-N|all> [--older-than DAYS]|summary [full-N]|clean] [--yes]
 > Test this installation: smoke or full; only what failed last time; or delete the test data.
 The same two tests as System Admin > Tools > Self-test (owner, 12 Nov 2026, D592: "Smoke or Full. Not too many
 options"); a run started in either place shows in both. Each run first removes any test data earlier runs left
@@ -515,8 +523,10 @@ and IT Admins.
           database checks, security, then
           every page and every journey in a headless browser, the job queue, the reports, the backup checks, the attack
           test below where it may run (a laptop, or EAX_ATTACK_ALLOWED=yes; --no-attack or --ci leaves it out, an hour
-          or two more), the backup and restore test below (it asks nothing; --ci leaves it out), and last the SonarQube
-          scan (eax test sonar; --no-sonar leaves it out), then the DR drill (R9.10; --no-dr leaves it out): dr/eax-drill
+          or two more), then the SonarQube scan (eax test sonar; --no-sonar leaves it out), the site mirror, every
+          safe eax command and the OCR suite (below). Then what stops, copies or installs the site (D1041): the backup and restore test
+          below (it asks nothing; --ci leaves it out), the backup cases, the DR drill (R9.10; --no-dr leaves it out), the
+          release and upgrade tests (below). The DR drill: dr/eax-drill
           on this installation into the folders beside it (<folder>-drill-dr and <folder>-drill-temp), the smoke test
           on the DR copy, then the DR copy stopped and kept and this installation started again and signed in to.
           Each step runs whatever the one before found; a list of every
@@ -549,6 +559,15 @@ and IT Admins.
           Semgrep and Gitleaks on the source. An hour or more. A laptop only, or an installation marked as a test one
           (EAX_ATTACK_ALLOWED=yes); a high or critical finding not accepted in writing fails it. The scanners' versions
           are in the report (attack-tools.json).
+  api-scenario  only the API scenarios (part of full, D1019; docs/api-scenarios.md): each screen's and workflow's
+          calls in order, without a browser, positive and negative. Each makes its own data and removes it (even when
+          a step fails), reads back what it saved and checks it field by field, checks a removal is gone, and checks
+          each refusal's status and words ("Give the task a title.") and that nothing was saved.
+  story   only the story (part of full, D1026; System admin > Self-test > Story): one connected story through the
+          screens, the admin, model admin, project lead, architect, approver and stakeholder taking turns in one
+          browser: the team, the current state (backed up and restored), the project, the business picture, ADM
+          phase A's deliverable rejected and approved. Admin screens are only looked at. A screenshot a scene and one
+          video, with the captions, for the video of the whole app; a part that fails stops it (the rest skipped).
   jobs    only the job queue (part of full, R5.46): the job runner takes jobs and the alert checks run (each finished
           in the last 10 minutes); no job stuck being worked on or waiting too long, none left by a job runner that
           stopped; every scheduled job runs one copy at a time; every job has a name in words; and Cancel, Move up and
@@ -578,6 +597,14 @@ and IT Admins.
           project; it does not touch others'
           (about 20 to 40 minutes). Runs in eax test full after backup-restore. The report:
           work/tests/backup-cases-<time>/report.md. The command line only.
+  ocr     the OCR suite (D1044); in eax test full after every safe eax command, before the backups (D1057; --no-ocr
+          leaves it out); it asks nothing and switches nothing: the config
+          file's EAX_DOCUMENTS_OCR is the setting after the start, every document type in Documents reads scanned pages
+          as it says, on: the documents already there asked at the start (off: nothing waits), the start-up list's OCR
+          line, a later packs run leaves a change made on the screen alone, the OCR window parks and puts back the
+          queue (a probe of its own), a scanned page of its own read (up to 15 minutes; longer is a warning). --restart
+          restarts EA Explorer first (eax restart --wait-all), the case of OCR on, eax down then up. The report:
+          work/tests/ocr-<time>/report.md. The command line only.
   release  the release as other people get it, tested the way the DR drill tests a recovery (D980): the release
           images built here as GitHub Actions builds them (deploy/release/docker-bake.hcl, this machine's processor),
           the deploy repository made in a folder beside this one (<folder>-release-test, a Docker project of its own),
@@ -595,8 +622,9 @@ and IT Admins.
           rollback and checked again, then everything removed and this installation started again. Skipped (not
           failed) until a candidate is published, saying what to publish. Runs in eax test full after the release test;
           --no-upgrade leaves it out. About one to two hours. The report: work/tests/upgrade-test-<time>/report.md.
-          After it, eax test full runs every safe eax command (eax test commands, below); --no-commands leaves it
-          out. Jenkins is not part of the full test: eax jenkins up, then eax test jenkins, on their own.
+          The last step of eax test full; every safe eax command (eax test commands, below; --no-commands leaves it
+          out) runs earlier, before the backups (D1041). Jenkins is not part of the full test: eax jenkins up, then
+          eax test jenkins, on their own.
   smoke|full --url URL  an installation checked from this computer over its address (Release 14.10, D995):
           the certificate, the API, the screens, the sign-in (--realm, default eaexplorer), the library and the views;
           full adds http sent to https, the security headers, draw.io, Reports (reports.<host>), Documents
@@ -604,6 +632,29 @@ and IT Admins.
           changed or signed in; --insecure for a certificate this computer does not trust; --folder for the report
           (default work/tests/url-<time>/report.md). Without --url, eax test smoke and full are as they always were.
           The self-test itself needs the database: on a server run it there; in the cloud, ./eax-cloud test.
+  replication  full site replication, in the test runner (D999): the site pairing both ways, content and DR,
+          chosen and the entire site, with the entire site received and committed back over itself (as content,
+          then as DR with one test person more, read only until taken over). A laptop or an installation marked as
+          a test one only. The risky suite (eax test full --risky) runs it too; --replication adds it to any
+          run. Its results: the run's suite Full
+          site replication, and System admin > Self-test > Full site replication.
+  site-mirror [--port 8080]  every path of the site pairing, both ways, with the simulator (eax sync-sim), no
+          second site: content sync and DR sync, chosen models and the entire site (DR is always the entire site).
+          With a model and a project of its own, this installation sends: a gap, a damaged batch, the simulator down
+          and back, an incremental sync of only what changed, nothing when nothing changed, stopped by Site 2,
+          resumed, stopped here; refused at once and later; waiting, then sending by itself (the minute job); a
+          certificate not trusted; an http address, a bad key, nothing chosen; the organisation's content; content
+          of the entire site (never the people); DR (the entire site and its people, never a password). Then the
+          simulator sends to it: waiting, accepted, the same batch again, a gap, damaged, not a batch, from a newer
+          release, a wrong key, a real batch, committed in order only (the model deleted first and made again from
+          the batch, a later change over it), discarded, stopped, removed, refused here, committed by itself, every
+          kind an entire-site sync holds (a model, a project, the organisation), and DR: read only once accepted, a
+          DR batch with the model and the people committed by itself (this site's own people as they were, plus a
+          test person: nobody else changed), then taken over. Each part runs on its own; everything it makes is
+          deleted at its end. With no EAX_REMOTE_SECRET_KEY in the config file (pairings keep their keys with it) it
+          makes one, never shown, and makes the api again. The containers reach the simulator through this computer
+          on --port. In eax test full after SonarQube, before the backups (D1041); --no-mirror leaves it out. The report:
+          work/tests/site-mirror-<time>/report.md.
   backup-restore  the backup and restore test, on this installation (R5.6-B1; restore is the same): one command
           after another from eax itself, each waited for (no test container, no job queue). A backup B1; a test
           project and models with content of every kind (documents, a KPI, a custom view, tags, an uncommitted change,
@@ -651,7 +702,7 @@ and IT Admins.
           Each run removes its own test data when it ends (passed, failed or stopped); lists leave test data out.
 Options for smoke and full (also the Command centre's and Jenkins' fields): --smoke and --detailed choose the level
 (--detailed is the self-test part of full, without the dev check, the attack and backup and restore tests, SonarQube
-and the DR drill); --suite S runs only that suite (api, ui, db, jobs, mcp, security, reports, performance, attack,
+and the DR drill); --suite S runs only that suite (api, api-scenario, ui, story, db, jobs, mcp, security, reports, performance, attack,
 backup or all; give it more than once for more); --role R runs the checks as that test role only (architect,
 super-admin, ...) and --area A only that area's checks. These only read: --status (the run going on now and its
 step), --last (the last finished run and its failed checks), --report (where the last run's report is) and --fixtures
@@ -989,6 +1040,36 @@ Enter leaves an optional one out. The whole command is shown before it runs, and
 a command that does not exist shows the nearest ones (did you mean).
 $ {eax} menu
 
+### sync-demo [out|in|clean] [--port 8080] [--push-every N] [--into NAME] [--every N] [--count N] [--commit now|itself] [--seed N]
+> Site pairing shown live: changes in a model appear here, random values made here appear in a model.
+The demonstration of site pairing (owner, 29 Nov 2026; docs/sync-demo.md). out: it listens on --port (8080) and shows a
+key and its certificate; on System Admin > Running > Site pairings > Pair with a site give the address
+https://localhost:8080, the key, the models you choose (or the entire site), Read the certificate and tick It matches;
+then Sync now. The first batch shows what each model holds; from then on every change you commit shows here within
+--push-every seconds (10): entities added, values changed before and after, removed, relationships. in: it asks for a
+key (Site pairings > Make a key) and which model gets the values (--into, or asked; the last is kept), accepts the
+pairing, then every --every seconds (15) changes one value in that model at random (a number it holds, or a
+description), sends it and commits it (--commit itself: EA Explorer commits it within the minute); open the model to
+see it. --count N stops after N; --seed N gives the same values every time. clean removes every pairing with the demo.
+Keys are never written to a file.
+$ {eax} sync-demo out
+$ {eax} sync-demo in --into "Protea Claims (02 mirror)" --every 15 --count 5
+$ {eax} sync-demo clean
+
+### sync-sim sink [--port 8080] [--wait] [--refuse] [--gap-at N] [--damage-at N] [--stop-after N] [--folder DIR] | source --key KEY [--url URL] [--replay DIR] [--case CASE]
+> Plays the other site of a site pairing (sink or source), so one installation can be tested alone.
+The site mirror simulator (owner, 29 Nov 2026): it plays the other site of a site pairing so one installation can be
+tested by hand. sink plays Site 2: it prints a key, an address and the Trust fingerprint to give System Admin >
+Site pairings > Pair with a site, then checks and keeps every batch this site sends (in work/sync-sim/received or
+--folder); --wait answers waiting instead of accepting, --refuse refuses, --gap-at N answers a gap at batch N,
+--damage-at N says batch N arrived damaged, --stop-after N stops the pairing after N batches; Ctrl+C ends it. source
+plays Site 1: make a key on Site pairings > Make a key and give it with --key; it introduces itself, waits until you
+accept, then sends each case (--case all, or one of hello, batch, duplicate, gap, damaged, not-a-batch, newer,
+wrong-key, replay, stopped); --replay DIR sends the batches a sink kept (real models) too; --url another site
+(default this one). The automated form: eax test site-mirror.
+$ {eax} sync-sim sink --port 8080
+$ {eax} sync-sim source --key eaxp_... --replay work/sync-sim/received
+
 ### site [build|check|shots|pdfs] [--only PAGES] [--missing]
 > Makes the website and its pictures, and prints the 24 guides as PDFs.
 The website is a folder for each release, services/web/public/site/<version>: EA Explorer serves them at /site/
@@ -999,11 +1080,15 @@ installation with the demo data, then make the website again (shots does that it
   build     the website made again from docs/site, docs/guides and releases.
   check     the same in memory: what is wrong (a link to nowhere, a page with no screen); nothing written.
   shots     the pictures taken (--only: those pages, by file name; --missing: only those not taken yet; --width and
-            --height: the browser window, 1280 by 800 unless given).
+            --height: the browser window, 1280 by 800 unless given; --wait-samples: minutes to wait for the demo model
+            and project, 5 unless given). When one a picture needs is not loaded it says so and takes none; a page
+            still loading is not kept (its old picture stays); it ends with how many were taken, skipped and failed,
+            and fails unless every one was taken.
   pdfs      the 24 printed guides as PDFs in documents/ (in git), then the website again with them under
             Printed guides (--only: those guides, by id, e.g. 01-overview). Run shots first: the PDFs use its pictures.
 $ {eax} site build
 $ {eax} site shots --missing
+$ {eax} site shots --wait-samples 30
 $ {eax} site shots --only back-up-now,add-an-entity
 $ {eax} site pdfs
 $ {eax} site pdfs --only 14-emergency

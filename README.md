@@ -1,6 +1,6 @@
 # EA Explorer: deploy it
 
-**EA Explorer 14.8.0** is an open-source enterprise architecture repository: models, projects, documents,
+**EA Explorer 14.10.1** is an open-source enterprise architecture repository: models, projects, documents,
 reports and an AI assistant (MCP), in Docker. This repository holds **only how to run it**: no source code. Everything
 here is made from the code repository's release, and the images are published from there.
 
@@ -8,9 +8,10 @@ here is made from the code repository's release, and the images are published fr
 |---|---|
 | **Run it** (you are here) | https://github.com/gauravvermaea/EA-Explorer-Deploy |
 | **The deploy page**: answer a few questions, get your own script (this repository's website, [index.html](index.html)) | https://gauravvermaea.github.io/EA-Explorer-Deploy/ |
+| **The setup guides**: every job step by step, your values filled into each command (a laptop, a server, backups, restores, DR, upgrades, moving, security, a forgotten password or certificate, your own database, certificates, Jenkins, database checks); on the deploy page's Setup guides tile, in [guides/setup/](guides/setup/), and the same page inside EA Explorer (System admin > Tools > Setup) | https://gauravvermaea.github.io/EA-Explorer-Deploy/ |
 | **The code**: source, issues, contributing, the full documentation | https://github.com/gauravvermaea/EA-Explorer |
 | **The website**: how to use it, the books, every guide | https://gauravvermaea.github.io/EA-Explorer/ |
-| **The images** | GitHub's registry: `ghcr.io/gauravvermaea/eaexplorer-<image>:14.8.0` ([which images, and what we changed](guides/images.md)) |
+| **The images** | GitHub's registry: `ghcr.io/gauravvermaea/eaexplorer-<image>:14.10.1` ([which images, and what we changed](guides/images.md)) |
 
 **Just trying it on this computer?** Download the basic install and run it, no questions:
 [for Windows](https://gauravvermaea.github.io/EA-Explorer-Deploy/downloads/ea-explorer-basic.cmd) (double-click it) or
