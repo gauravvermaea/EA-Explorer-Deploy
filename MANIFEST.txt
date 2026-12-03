@@ -27,7 +27,7 @@ e9a28b5340c46dd4  compose/password-mode/README.md
 b373ab1429482df1  compose/test-runner/README.md
 7b97cdcd0900e9e0  deploy/compose/auth/docker-compose.certificate.yml
 b7c53cc89149002a  deploy/compose/docker-compose.laptop.yml
-6954d88a25d9d536  deploy/compose/docker-compose.lite.yml
+59b228e3e41eba3a  deploy/compose/docker-compose.lite.yml
 5761f4d9c83e4bc4  deploy/compose/docker-compose.server.yml
 8683964e7b700f96  deploy/compose/scale/docker-compose.api-host.yml
 24ca1344b6625138  deploy/compose/scale/docker-compose.external-db.yml
