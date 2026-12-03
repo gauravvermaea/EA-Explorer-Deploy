@@ -100,7 +100,7 @@ ef2d02028bd8f559  eax-cloud
 92dd3d62398a87c2  eax-deploy.ps1
 4a08ee1b32777596  eax-deploy.sh
 94d2649b535cd354  eax.cmd
-26dffd5d921beb75  eax.ps1
+44419ac5ba95bec0  eax.ps1
 c9dce602b52606ba  eax.sh
 f3ffddf5312aa6d4  eaxcli/__init__.py
 e311258cc6f05746  eaxcli/access.py
@@ -178,7 +178,7 @@ b7711cbc5035fb23  eaxpy.py
 29323e0634743b17  guides/backups-and-dr.md
 ceb1b9432a2ff7ba  guides/cloud.md
 3aad47bcd0607610  guides/deploy.md
-2e17b571bbbb1390  guides/images.md
+286aadb8d227c425  guides/images.md
 33a470ead4a5e9ef  guides/jenkins.md
 01104faa31e0c0e7  guides/passwords.md
 d3acd9f7d42cc431  guides/setup/README.md
