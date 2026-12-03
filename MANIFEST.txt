@@ -77,7 +77,7 @@ a7d80ed0580d44ce  deploy/superset/reports-start.sh
 7346aef4d97bed3c  deploy/superset/superset-init.sh
 0f4d2eeb15cf451d  deploy/superset/superset_config.py
 d3d4f10d9cfd5b5d  deploy/templates/eaexplorer.laptop.env
-d9bc8d35dfe0ebf7  deploy/templates/eaexplorer.lite.env
+0c6e2a0b4dab1af4  deploy/templates/eaexplorer.lite.env
 eb79539b71069f78  deploy/templates/eaexplorer.server.env
 39b07fe44c87e097  docker-compose.yml
 f6d0bb82ba437604  downloads/ea-explorer-basic.cmd
@@ -101,7 +101,7 @@ ef2d02028bd8f559  eax-cloud
 4a08ee1b32777596  eax-deploy.sh
 94d2649b535cd354  eax.cmd
 26dffd5d921beb75  eax.ps1
-71e9016b4e2fce67  eax.sh
+c9dce602b52606ba  eax.sh
 f3ffddf5312aa6d4  eaxcli/__init__.py
 e311258cc6f05746  eaxcli/access.py
 c943d64534db4ba4  eaxcli/allow_cli.py
@@ -158,7 +158,7 @@ d7647b7c439bc5bb  eaxcli/schedules.py
 f1fbba34a71ad659  eaxcli/secrets.py
 04018eb91c2bf29f  eaxcli/secretsrot.py
 1d12753a803f2cf2  eaxcli/settings_cli.py
-8bfa8f6c8afe046b  eaxcli/setup.py
+4c54bccba3da1495  eaxcli/setup.py
 4319fd5882e14dce  eaxcli/signing.py
 c999bb6aee1fa9d3  eaxcli/site_cli.py
 887ca29f9a9b8824  eaxcli/sonar.py
@@ -191,7 +191,7 @@ dc437aa2a0e88d6b  guides/setup/external-db.md
 f2c3042d3d3af906  guides/setup/forgotten.md
 5b4a589f7459f96f  guides/setup/jenkins.md
 d06446298e6575d3  guides/setup/laptop.md
-632c8b9985772f83  guides/setup/lite.md
+5000f920ed91dd4b  guides/setup/lite.md
 a9733369db5c9038  guides/setup/move.md
 18dfe48418696155  guides/setup/new-machine.md
 96e10968f4e0c058  guides/setup/pairings.md
@@ -203,7 +203,7 @@ e2f62832a1223118  guides/setup/restores.md
 c00b208db2561c3a  guides/setup/switch-to-dr.md
 ba7c84b74fe74205  guides/setup/upgrades.md
 ec3794554b4d1ee3  guides/testing.md
-0bd4ffbd1adeead0  index.html
+729a00c932f842c8  index.html
 aab1490fcf827036  install.sh
 3e16901375b8a1e4  library/templates/own/README.md
 2e8cb0a0ccafefca  library/templates/togaf/.gitignore
