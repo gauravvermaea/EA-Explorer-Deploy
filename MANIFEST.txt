@@ -77,7 +77,7 @@ a7d80ed0580d44ce  deploy/superset/reports-start.sh
 7346aef4d97bed3c  deploy/superset/superset-init.sh
 0f4d2eeb15cf451d  deploy/superset/superset_config.py
 d3d4f10d9cfd5b5d  deploy/templates/eaexplorer.laptop.env
-0c6e2a0b4dab1af4  deploy/templates/eaexplorer.lite.env
+08ac6fe5d8c9ab25  deploy/templates/eaexplorer.lite.env
 eb79539b71069f78  deploy/templates/eaexplorer.server.env
 39b07fe44c87e097  docker-compose.yml
 f6d0bb82ba437604  downloads/ea-explorer-basic.cmd
@@ -203,7 +203,7 @@ e2f62832a1223118  guides/setup/restores.md
 c00b208db2561c3a  guides/setup/switch-to-dr.md
 ba7c84b74fe74205  guides/setup/upgrades.md
 ec3794554b4d1ee3  guides/testing.md
-d41e645496a170d5  index.html
+354524e8845c6a65  index.html
 aab1490fcf827036  install.sh
 3e16901375b8a1e4  library/templates/own/README.md
 2e8cb0a0ccafefca  library/templates/togaf/.gitignore
