@@ -203,7 +203,7 @@ e2f62832a1223118  guides/setup/restores.md
 c00b208db2561c3a  guides/setup/switch-to-dr.md
 ba7c84b74fe74205  guides/setup/upgrades.md
 ec3794554b4d1ee3  guides/testing.md
-354524e8845c6a65  index.html
+d6ff543874bd28c4  index.html
 aab1490fcf827036  install.sh
 3e16901375b8a1e4  library/templates/own/README.md
 2e8cb0a0ccafefca  library/templates/togaf/.gitignore
