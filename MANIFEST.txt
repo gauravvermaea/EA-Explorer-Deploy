@@ -82,7 +82,7 @@ eb79539b71069f78  deploy/templates/eaexplorer.server.env
 39b07fe44c87e097  docker-compose.yml
 f6d0bb82ba437604  downloads/ea-explorer-basic.cmd
 07c2ea6c1ad58c69  downloads/ea-explorer-basic.sh
-d68a49f6ba5dc8ff  downloads/ea-explorer-lite.cmd
+6ba063c9dfb6408b  downloads/ea-explorer-lite.cmd
 a664f58e01bb4387  dr/README.md
 dd44c60c1a86fc68  dr/dr-common.ps1
 bde17980b95cb00d  dr/dr-common.sh
