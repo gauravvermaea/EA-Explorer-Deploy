@@ -1,45 +1,47 @@
-# EA Explorer 16.5.0
+# EA Explorer 17.0.0
 
-Release of 5 December 2026: **testing everything**. The owner tested the whole product with the full test (a clean
-restart, the dev check, the self-test, the site mirror, every safe eax command, OCR, backup and restore, the DR drill,
-the release and upgrade tests) on 3, 4 and 5 Dec 2026, and what it found is put right. Accepted by the owner on
-5 Dec 2026.
+Release of 7 December 2026: **the videos**, and **operating models** in projects. Accepted by the owner on
+7 Dec 2026.
 
 ## What is new
 
-- **Fully loaded**: the start-up status now says when EA Explorer is up but still working through its background
-  work (documents being read by OCR), and only says it is ready once that is done. `eax up --wait-all` and the full
-  test wait for it, however long it takes, so the tests start on a system that is fully loaded.
-- **Wizards say when their list could not be read**: the model and project pickers of every wizard say "The models
-  could not be read" (or projects) with the reason, and "Reading…" while they load, instead of an empty list.
-- **DR-01 Dependencies of an entity**: choose a model first, then one of its entities (the first of each is chosen
-  when it opens), so the report always opens with something to show.
-
-## Put right
-
-- **EA Explorer Lite**: its session token is always checked with Lite's own key; the GitHub routes refuse on an
-  installation that is not Lite; a long list is always split into files of 100 rows; Lite's settings carry every
-  setting the setup asks for.
-- **Documents**: EA Explorer's own document type is made before OCR is switched off, so switching it off no longer
-  fails on a fresh installation.
-- **The tests themselves**: every model and project wizard is checked to offer the run's model or project, each as a
-  journey of its own; a report whose page does not open is tried once more in a new page; the deploy scripts keep
-  their Linux line endings; the security scan's accepted findings and the API scenarios' dates no longer change from
-  day to day.
+- **The videos**: an instructional video for each How do I page, told as a short story by the person who needs it
+  (who they are, what they want and why, then the steps, the screen following each one), and the stories, Northwind
+  Insurance modernising its claims among them. They are on the YouTube channel,
+  [@ea-explorer-os](https://www.youtube.com/@ea-explorer-os), in sections and playlists; the website's Videos page
+  points to it. The videos go up a few a day (YouTube's daily limit), so each page links its own video as it arrives.
+- **Operating models** in projects (Business > Operating models): how a part of the organisation delivers its value
+  promise, on one page: the triggers, the process lanes and the outputs, the teams, governance and its cadence,
+  escalation, the measures, the risks and controls, and the suppliers, locations, information and systems along the
+  foot. Every area is a list you add to. A current state, any number of transitions and a target state; compare two
+  and the gaps show in orange, and the ones you choose become tasks. Export to PDF, PNG or PowerPoint, keep a state
+  as a template for every project. The sample project has one: Protea's motor claims today and in 2028.
+- **The website's addresses stay the same** from release to release (no version in them); each page still names the
+  release it describes, and an old address with a version in it opens the same page.
+- **EA Explorer's logo** on the browser tab and in the top bar (your organisation's own, from System admin >
+  Branding, still takes its place), and on the website.
+- **The Windows installers fit every screen**: they scale with the computer's display setting (125%, 150%) and can be
+  resized or maximised, the full EA Explorer's and Lite's both.
+- **Industry packs from GitHub**: new industry packs no longer need a new version of EA Explorer. A Library Admin or
+  Super Admin presses **Check for packs** in the Model library (Industry packs from GitHub) at any time: EA Explorer's
+  own repository's industry-packs folder is read, and any other GitHub repositories added as sources, as many as
+  needed. Each pack shows as new, an update or installed; Install checks every file before keeping it and shows the
+  pack as tiles in the library. A sample dummy pack is there to try it.
+- **The upgrade test checks what a release brings**: after upgrading from the release before, it makes an operating
+  model through the upgraded API and reads it back, so the code, the tests and the database are checked together.
 
 ## Good to know
 
-- Three API checks of the self-test got no answer in the full test of 5 Dec 2026 (`GET /api/v1/admin/mounts/{mid}`,
-  its `/search`, and `GET /api/v1/documentation`); they are left as they are for now.
-- SonarQube did not start in the full tests; the code scan is not part of this release's results.
-- Lite's own documentation (How do I pages and the help, R27.12) is still to come.
-- **Release 17 follows**: the videos.
+- The operating models' How do I video and its picture on the website follow after this release.
+- The three API checks of the self-test with no answer (16.5.0) are still open.
+- **Release 18 follows**: more industry packs.
 
 ## Before you update
 
-- A full EA Explorer upgrades from 16.0.0, backed up first (`eax upgrade`, the deploy page's Upgrade tile).
+- A full EA Explorer upgrades from 16.5.0, backed up first (`eax upgrade`, the deploy page's Upgrade tile): the
+  database gains the operating models' tables.
 - EA Explorer Lite: download the install file again from the deploy page's EA Explorer Lite tile.
 
 ## Decisions
 
-D1096 to D1101 (docs/decisions.md).
+D1102 to D1118 (docs/decisions.md).
