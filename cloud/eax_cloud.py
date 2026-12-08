@@ -47,7 +47,7 @@ TEMPLATE = ROOT / "deploy" / "templates" / "eaexplorer.server.env"
 TF = {"aws": HERE / "terraform" / "aws", "azure": HERE / "terraform" / "azure"}
 DEPLOY_REPO = "https://github.com/gauravvermaea/EA-Explorer-Deploy"
 REGISTRY = "ghcr.io/gauravvermaea/eaexplorer-"
-VERSION = "17.0.1"
+VERSION = "17.0.2"
 INTERNAL = "eax.internal"                           # AWS: the private DNS namespace (and the VPC's search domain)
 # Azure Container Apps: a TCP port is the environment's, one app each, so the three on 8080 and the two on 8000 get
 # their own there; every address that names them is written with these (the containers inside still listen as before)

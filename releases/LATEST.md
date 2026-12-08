@@ -1,25 +1,23 @@
-# EA Explorer 17.0.1
+# EA Explorer 17.0.2
 
-Release of 7 December 2026: **industry packs from GitHub bring their models**. Made on 7 Dec 2026; accepted after the owner's testing round.
+Release of 8 December 2026: **the documentation made again**. Made on 8 Dec 2026.
 
 ## What is new
 
-- **An industry pack's model goes in the library** when the pack is installed from GitHub (Model library, Industry
-  packs from GitHub, Install): the pack carries the package EA Explorer's Download a model makes, and installing it
-  does what Model Admin > Wizards > Upload a model does, with nothing to download or upload by hand. The model is a
-  locked reference model at the pack's version, under its root metamodel when this installation has it, else with a
-  root of its own. Installing a newer version of the pack adds the model's new version beside the old one (models built
-  on the old keep working); removing the pack withdraws its models from the library, never deletes them.
-- Every model package is read and its metamodel checked before anything of the pack is kept.
-- The sample dummy industry pack (1.1.0) now carries a small model, "Sample dummy industry model", to try it.
-- The full test installs the sample pack from EA Explorer's own repository and removes it again (API scenarios
-  AS-111 and AS-112): it needs the server to reach GitHub.
+- **Every picture in the documentation taken again** from this release, so the How do I pages, the guides and the
+  stories show the screens as they are today.
+- Six How do I pages now show the screen they describe: accept a delivery, decline a delivery, set up a delivery
+  source and drop a file in the import folder show Import > Deliveries; correct a row that failed to load and undo a
+  load show Import > Loads.
+- **The printed guides (PDFs) made again** with the new pictures, each with its new guide version.
+- The website and the documentation inside EA Explorer (Help > Documentation) are built from them.
+- Nothing else changes: no new features, the database records the version only.
 
 ## Before you update
 
-- A full EA Explorer upgrades from 17.0.0, backed up first (`eax upgrade`, the deploy page's Upgrade tile).
+- A full EA Explorer upgrades from 17.0.1, backed up first (`eax upgrade`, the deploy page's Upgrade tile).
 - EA Explorer Lite: download the install file again from the deploy page's EA Explorer Lite tile.
 
 ## Decisions
 
-D1119 (docs/decisions.md).
+D1124 (docs/decisions.md).
