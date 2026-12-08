@@ -1,4 +1,4 @@
-# The files tools/deploy_repo.py made, from EA Explorer 17.0.2 (https://github.com/gauravvermaea/EA-Explorer).
+# The files tools/deploy_repo.py made, from EA Explorer 17.1.0 (https://github.com/gauravvermaea/EA-Explorer).
 # Change them there; a file not listed here (.git, LICENSE) is this repository's own.
 28316fb855cf6d74  .gitattributes
 7a64cb8ad380510b  .github/ISSUE_TEMPLATE/config.yml
@@ -6,8 +6,8 @@
 e3b0c44298fc1c14  .nojekyll
 c6c6c878cbee95ba  AGENTS.md
 f244ea163c0cf1dd  CLAUDE.md
-cde7baa4fd153da7  README.md
-6a80f20904479d7c  cloud/eax_cloud.py
+12b29350a72c68f8  README.md
+b7dd3b50e94f71b4  cloud/eax_cloud.py
 c2e910782ad309a4  cloud/proxy/templates/default.conf.template
 eff8ad8856f0682d  cloud/services.json
 c577a84d518a644d  cloud/terraform/aws/main.tf
@@ -76,13 +76,13 @@ dad84f6205d4d6b3  deploy/superset/eax_import_reports.py
 a7d80ed0580d44ce  deploy/superset/reports-start.sh
 7346aef4d97bed3c  deploy/superset/superset-init.sh
 0f4d2eeb15cf451d  deploy/superset/superset_config.py
-d4103785a5a5aee2  deploy/templates/eaexplorer.laptop.env
-aeeeb77923868971  deploy/templates/eaexplorer.lite.env
-5a2e538e9163375d  deploy/templates/eaexplorer.server.env
+bdb6e81333663e58  deploy/templates/eaexplorer.laptop.env
+b92e0f386e56cd63  deploy/templates/eaexplorer.lite.env
+cd4e27bd9fe457c7  deploy/templates/eaexplorer.server.env
 39b07fe44c87e097  docker-compose.yml
-3a9d9daceecd1be9  downloads/ea-explorer-basic.cmd
-e0413a485117fb11  downloads/ea-explorer-basic.sh
-6774dae4034b5f8a  downloads/ea-explorer-lite.cmd
+a948f7a1e2ce16ff  downloads/ea-explorer-basic.cmd
+a02f544ae3cfdec5  downloads/ea-explorer-basic.sh
+0ac831e267f8039d  downloads/ea-explorer-lite.cmd
 a664f58e01bb4387  dr/README.md
 dd44c60c1a86fc68  dr/dr-common.ps1
 bde17980b95cb00d  dr/dr-common.sh
@@ -126,9 +126,9 @@ a0081c135645c662  eaxcli/drill.py
 30fa7986ec9696e3  eaxcli/drpack.py
 be340afcffac4a44  eaxcli/estate.py
 e34be6275cf3baa0  eaxcli/estimate_cli.py
-fb78341f960ce2f7  eaxcli/fullreport.py
+e74e79014600ab21  eaxcli/fullreport.py
 c3529bffcc81bf16  eaxcli/help.py
-eb56ffb2cd8d918a  eaxcli/help.txt
+ecb7bc70cdbea721  eaxcli/help.txt
 f79851e969608bfb  eaxcli/hostname.py
 81fbdc340c0ca3f5  eaxcli/images.py
 b574133419ff6396  eaxcli/info.py
@@ -160,7 +160,7 @@ f1fbba34a71ad659  eaxcli/secrets.py
 1d12753a803f2cf2  eaxcli/settings_cli.py
 4c54bccba3da1495  eaxcli/setup.py
 4319fd5882e14dce  eaxcli/signing.py
-8912127085354d97  eaxcli/site_cli.py
+33ac04736c08c93f  eaxcli/site_cli.py
 0165265a4f257342  eaxcli/sonar.py
 cdba3ae5754b447c  eaxcli/stack.py
 b43c9eeefb15ac44  eaxcli/sync_demo.py
@@ -177,7 +177,7 @@ b7711cbc5035fb23  eaxpy.py
 8d750f17495bdcc7  googlef48bec6a2e459c79.html
 eeb1c55c45b32320  guides/backups-and-dr.md
 75bf1a8cb2df6bd0  guides/cloud.md
-56004b10643be5af  guides/deploy.md
+2c8f5cfe3d1f7d1c  guides/deploy.md
 90c05e6532cc6e19  guides/images.md
 b1971ceaacdd07ca  guides/jenkins.md
 8c20ac0c6933e0a0  guides/passwords.md
@@ -203,8 +203,8 @@ e2f62832a1223118  guides/setup/restores.md
 c00b208db2561c3a  guides/setup/switch-to-dr.md
 ba7c84b74fe74205  guides/setup/upgrades.md
 e6183412086c2554  guides/testing.md
-767b15f344370b08  index.html
-2565ed69c0f9bc98  install.sh
+4c10a515b10e408e  index.html
+8c8338778c43bdfb  install.sh
 3e16901375b8a1e4  library/templates/own/README.md
 2e8cb0a0ccafefca  library/templates/togaf/.gitignore
 09cd7d6826e7d86c  library/templates/togaf/README.md
@@ -238,6 +238,6 @@ e75766e4c64c05a0  manual-tests/11-other-manual-checks/protea-claims-model.zip
 84745b6d6e61363d  manual-tests/README.md
 063d049a8dc84251  manual-tests/cases.json
 ea970e0ccabeb3ef  manual-tests/cases.py
-2a023c3388f0f83e  releases/LATEST.md
-89526cd07e3a55c2  services/api/version.toml
+f8d18cc73ddc1598  releases/LATEST.md
+252c8dd30690ddb1  services/api/version.toml
 30d86fce2d715469  sitemap.xml
