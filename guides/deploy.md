@@ -1,4 +1,4 @@
-# Deploying EA Explorer 17.0.0
+# Deploying EA Explorer 17.0.1
 
 > **Giving eax a command.** eax runs in its own container. From EA Explorer's folder, log into it first:
 > `./eax shell` (the prompt says `eax:`; `exit` leaves), then type the commands below, as `eax <command>`.
@@ -69,7 +69,7 @@ tile writes the command for you and names the next release; or, in EA Explorer's
 container, `./eax shell` first; Windows: `.\eax.cmd`):
 
 ```bash
-eax upgrade --from 17.0.0 --dr-test smoke --test smoke
+eax upgrade --from 17.0.1 --dr-test smoke --test smoke
 ```
 
 It checks the version you give against what the installation reports, then: the DR check (a backup, a DR copy restored

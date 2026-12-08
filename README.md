@@ -1,6 +1,6 @@
 # EA Explorer: deploy it
 
-**EA Explorer 17.0.0** is an open-source enterprise architecture repository: models, projects, documents,
+**EA Explorer 17.0.1** is an open-source enterprise architecture repository: models, projects, documents,
 reports and an AI assistant (MCP), in Docker. This repository holds **only how to run it**: no source code. Everything
 here is made from the code repository's release, and the images are published from there.
 
@@ -11,8 +11,8 @@ here is made from the code repository's release, and the images are published fr
 | **The setup guides**: every job step by step, your values filled into each command (a laptop, a server, backups, restores, DR, upgrades, moving, security, a forgotten password or certificate, your own database, certificates, Jenkins, database checks); on the deploy page's Setup guides tile, in [guides/setup/](guides/setup/), and the same page inside EA Explorer (System admin > Tools > Setup) | https://gauravvermaea.github.io/EA-Explorer-Deploy/ |
 | **The code**: source, issues, contributing, the full documentation | https://github.com/gauravvermaea/EA-Explorer |
 | **The website**: how to use it, the books, every guide | https://gauravvermaea.github.io/EA-Explorer/ |
-| **The install and operations guides**, with chapters on deploying from this repository, the cloud, backups, DR and upgrades: linked here, kept in one place (D1068) | https://gauravvermaea.github.io/EA-Explorer/17.0.0/printed-guides/index.html |
-| **The images** | GitHub's registry: `ghcr.io/gauravvermaea/eaexplorer-<image>:17.0.0` ([which images, and what we changed](guides/images.md)) |
+| **The install and operations guides**, with chapters on deploying from this repository, the cloud, backups, DR and upgrades: linked here, kept in one place (D1068) | https://gauravvermaea.github.io/EA-Explorer/17.0.1/printed-guides/index.html |
+| **The images** | GitHub's registry: `ghcr.io/gauravvermaea/eaexplorer-<image>:17.0.1` ([which images, and what we changed](guides/images.md)) |
 
 **Just trying it on this computer?** Download the basic install and run it, no questions:
 [for Windows](https://gauravvermaea.github.io/EA-Explorer-Deploy/downloads/ea-explorer-basic.cmd) (double-click it) or
