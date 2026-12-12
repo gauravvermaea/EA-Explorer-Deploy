@@ -1,4 +1,4 @@
-# The files tools/deploy_repo.py made, from EA Explorer 18.0.0 (https://github.com/gauravvermaea/EA-Explorer).
+# The files tools/deploy_repo.py made, from EA Explorer 18.0.1 (https://github.com/gauravvermaea/EA-Explorer).
 # Change them there; a file not listed here (.git, LICENSE) is this repository's own.
 28316fb855cf6d74  .gitattributes
 7a64cb8ad380510b  .github/ISSUE_TEMPLATE/config.yml
@@ -6,8 +6,8 @@
 e3b0c44298fc1c14  .nojekyll
 c6c6c878cbee95ba  AGENTS.md
 f244ea163c0cf1dd  CLAUDE.md
-7d533940dd21e9b6  README.md
-41c1f5ae47f1f910  cloud/eax_cloud.py
+7ab7a5b98acafac0  README.md
+d1b7d777099c9d7d  cloud/eax_cloud.py
 c2e910782ad309a4  cloud/proxy/templates/default.conf.template
 eff8ad8856f0682d  cloud/services.json
 c577a84d518a644d  cloud/terraform/aws/main.tf
@@ -76,13 +76,13 @@ dad84f6205d4d6b3  deploy/superset/eax_import_reports.py
 a7d80ed0580d44ce  deploy/superset/reports-start.sh
 7346aef4d97bed3c  deploy/superset/superset-init.sh
 0f4d2eeb15cf451d  deploy/superset/superset_config.py
-437ea13995d286d7  deploy/templates/eaexplorer.laptop.env
-e09098301be426f0  deploy/templates/eaexplorer.lite.env
-6def8d3cfb4f15c7  deploy/templates/eaexplorer.server.env
+82b384458b8cbf65  deploy/templates/eaexplorer.laptop.env
+d3ac6dfbdd0d3b1b  deploy/templates/eaexplorer.lite.env
+2e62a675155fa5d8  deploy/templates/eaexplorer.server.env
 39b07fe44c87e097  docker-compose.yml
-00f157bd90bfe30c  downloads/ea-explorer-basic.cmd
-cb9438fda7979d66  downloads/ea-explorer-basic.sh
-4557290ad16233cd  downloads/ea-explorer-lite.cmd
+a51c80b47dda82d3  downloads/ea-explorer-basic.cmd
+46fc1f6a0137d047  downloads/ea-explorer-basic.sh
+d910b9a29fc2192e  downloads/ea-explorer-lite.cmd
 a664f58e01bb4387  dr/README.md
 dd44c60c1a86fc68  dr/dr-common.ps1
 bde17980b95cb00d  dr/dr-common.sh
@@ -177,7 +177,7 @@ b7711cbc5035fb23  eaxpy.py
 8d750f17495bdcc7  googlef48bec6a2e459c79.html
 eeb1c55c45b32320  guides/backups-and-dr.md
 75bf1a8cb2df6bd0  guides/cloud.md
-9b270d2af24b5caa  guides/deploy.md
+38d92b835fb030d0  guides/deploy.md
 90c05e6532cc6e19  guides/images.md
 b1971ceaacdd07ca  guides/jenkins.md
 8c20ac0c6933e0a0  guides/passwords.md
@@ -204,8 +204,8 @@ e2f62832a1223118  guides/setup/restores.md
 c00b208db2561c3a  guides/setup/switch-to-dr.md
 f754423d1ab9bc96  guides/setup/upgrades.md
 e6183412086c2554  guides/testing.md
-7300cada20b4e535  index.html
-3e8aa4f507cb6025  install.sh
+6af72cd3a0f984f8  index.html
+28f1402b39ffb10c  install.sh
 3e16901375b8a1e4  library/templates/own/README.md
 2e8cb0a0ccafefca  library/templates/togaf/.gitignore
 09cd7d6826e7d86c  library/templates/togaf/README.md
@@ -239,6 +239,6 @@ e75766e4c64c05a0  manual-tests/11-other-manual-checks/protea-claims-model.zip
 84745b6d6e61363d  manual-tests/README.md
 063d049a8dc84251  manual-tests/cases.json
 ea970e0ccabeb3ef  manual-tests/cases.py
-961e2b5ac7095160  releases/LATEST.md
-31cc37fa7560cc21  services/api/version.toml
+cf9fb6269df6189a  releases/LATEST.md
+4c94bb1779dc5e28  services/api/version.toml
 30d86fce2d715469  sitemap.xml
