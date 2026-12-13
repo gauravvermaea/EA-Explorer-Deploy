@@ -167,7 +167,7 @@ f1fbba34a71ad659  eaxcli/secrets.py
 4319fd5882e14dce  eaxcli/signing.py
 4255e435170bd69b  eaxcli/site_cli.py
 0165265a4f257342  eaxcli/sonar.py
-0acaded459dbc10d  eaxcli/stack.py
+4dbc01acb39c373b  eaxcli/stack.py
 b43c9eeefb15ac44  eaxcli/sync_demo.py
 432c32b0bc3d4c94  eaxcli/sync_sim.py
 8f04d8d5f7443fe7  eaxcli/ticket_cli.py
