@@ -1,6 +1,6 @@
 # EA Explorer: deploy it
 
-**EA Explorer 18.0.1** is an open-source enterprise architecture repository: models, projects, documents,
+**EA Explorer 19.0.0** is an open-source enterprise architecture repository: models, projects, documents,
 reports and an AI assistant (MCP), in Docker. This repository holds **only how to run it**: no source code. Everything
 here is made from the code repository's release, and the images are published from there.
 
@@ -12,8 +12,8 @@ here is made from the code repository's release, and the images are published fr
 | **Common commands**, ready to copy: the maintenance page, restarts, a DR copy, DNS and certificates | [COMMON-COMMANDS.md](COMMON-COMMANDS.md) |
 | **The code**: source, issues, contributing, the full documentation | https://github.com/gauravvermaea/EA-Explorer |
 | **The website**: how to use it, the books, every guide | https://gauravvermaea.github.io/EA-Explorer/ |
-| **The install and operations guides**, with chapters on deploying from this repository, the cloud, backups, DR and upgrades: linked here, kept in one place (D1068) | https://gauravvermaea.github.io/EA-Explorer/18.0.1/printed-guides/index.html |
-| **The images** | GitHub's registry: `ghcr.io/gauravvermaea/eaexplorer-<image>:18.0.1` ([which images, and what we changed](guides/images.md)) |
+| **The install and operations guides**, with chapters on deploying from this repository, the cloud, backups, DR and upgrades: linked here, kept in one place (D1068) | https://gauravvermaea.github.io/EA-Explorer/19.0.0/printed-guides/index.html |
+| **The images** | GitHub's registry: `ghcr.io/gauravvermaea/eaexplorer-<image>:19.0.0` ([which images, and what we changed](guides/images.md)) |
 
 **Just trying it on this computer?** Download the basic install and run it, no questions:
 [for Windows](https://gauravvermaea.github.io/EA-Explorer-Deploy/downloads/ea-explorer-basic.cmd) (double-click it) or

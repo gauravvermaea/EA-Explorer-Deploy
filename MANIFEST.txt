@@ -1,5 +1,6 @@
-# The files tools/deploy_repo.py made, from EA Explorer 18.0.1 (https://github.com/gauravvermaea/EA-Explorer).
+# The files tools/deploy_repo.py made, from EA Explorer 19.0.0 (https://github.com/gauravvermaea/EA-Explorer).
 # Change them there; a file not listed here (.git, LICENSE) is this repository's own.
+dbdf2823be72ef5b  .devcontainer/lab/devcontainer.json
 28316fb855cf6d74  .gitattributes
 7a64cb8ad380510b  .github/ISSUE_TEMPLATE/config.yml
 9a2c2db6847a8dcb  .gitignore
@@ -7,10 +8,10 @@ e3b0c44298fc1c14  .nojekyll
 c6c6c878cbee95ba  AGENTS.md
 f244ea163c0cf1dd  CLAUDE.md
 94f68cdff4a0cae4  COMMON-COMMANDS.md
-7ab7a5b98acafac0  README.md
-d1b7d777099c9d7d  cloud/eax_cloud.py
+5796fc92dfb77d1a  README.md
+d99ab7a6fd374ae3  cloud/eax_cloud.py
 158c076dda1fecb4  cloud/proxy/templates/default.conf.template
-eff8ad8856f0682d  cloud/services.json
+8ec36d64b170b435  cloud/services.json
 c577a84d518a644d  cloud/terraform/aws/main.tf
 631e64fe224027a5  cloud/terraform/aws/outputs.tf
 a1cc610cd50f11f0  cloud/terraform/aws/variables.tf
@@ -27,6 +28,7 @@ b57d480576aab7cc  compose/server-external-db/README.md
 45c353aeeabdc73f  compose/server/README.md
 d5ad14dc5acd2e86  compose/test-runner/README.md
 7b97cdcd0900e9e0  deploy/compose/auth/docker-compose.certificate.yml
+dd64f636c8fbc291  deploy/compose/docker-compose.lab.yml
 b7c53cc89149002a  deploy/compose/docker-compose.laptop.yml
 59b228e3e41eba3a  deploy/compose/docker-compose.lite.yml
 5761f4d9c83e4bc4  deploy/compose/docker-compose.server.yml
@@ -59,6 +61,7 @@ ce4580e41d0a3623  deploy/postgres/certificate/pg_hba.conf
 3fdf57fda8b1863a  deploy/postgres/initdb/01-databases.sh
 ede7417f6700a242  deploy/postgres/standby/pg_hba.conf
 341a094a1cbb7979  deploy/postgres/standby/standby-entrypoint.sh
+332dea2eae85c4f4  deploy/proxy/lab/lab.conf.template
 5f0caa685db67eac  deploy/proxy/static/eax-maintenance.html
 66f2e7f05a44188b  deploy/proxy/static/eax-maintenance.json
 3b0f7625a77c8811  deploy/proxy/static/eax-unavailable-operations.json
@@ -76,14 +79,15 @@ dad84f6205d4d6b3  deploy/superset/eax_import_reports.py
 25649b52f2d84bc6  deploy/superset/reports-content.sh
 a7d80ed0580d44ce  deploy/superset/reports-start.sh
 7346aef4d97bed3c  deploy/superset/superset-init.sh
-0f4d2eeb15cf451d  deploy/superset/superset_config.py
-82b384458b8cbf65  deploy/templates/eaexplorer.laptop.env
-d3ac6dfbdd0d3b1b  deploy/templates/eaexplorer.lite.env
-2e62a675155fa5d8  deploy/templates/eaexplorer.server.env
-39b07fe44c87e097  docker-compose.yml
-a51c80b47dda82d3  downloads/ea-explorer-basic.cmd
-46fc1f6a0137d047  downloads/ea-explorer-basic.sh
-d910b9a29fc2192e  downloads/ea-explorer-lite.cmd
+f0174210496de5d0  deploy/superset/superset_config.py
+720ab17f869e04f2  deploy/templates/eaexplorer.lab.env
+8906720b941a5616  deploy/templates/eaexplorer.laptop.env
+5f9b9e219b7b0b09  deploy/templates/eaexplorer.lite.env
+a0c4e614660e6099  deploy/templates/eaexplorer.server.env
+46722cdcbbc4ef76  docker-compose.yml
+b682adad8fd7a1bb  downloads/ea-explorer-basic.cmd
+01da569f6f2a0e84  downloads/ea-explorer-basic.sh
+8ade29bc5c5896b5  downloads/ea-explorer-lite.cmd
 a664f58e01bb4387  dr/README.md
 dd44c60c1a86fc68  dr/dr-common.ps1
 bde17980b95cb00d  dr/dr-common.sh
@@ -112,8 +116,8 @@ bc71566fd7ccaa4a  eaxcli/banner.py
 75e0936c4c4daf56  eaxcli/certs.py
 0593fb210c07af37  eaxcli/cmdrun.py
 eec29e12c8472384  eaxcli/command_tests.py
-76b0cbdec9f291fb  eaxcli/commands.py
-c28e602feeb3ad3b  eaxcli/core.py
+78e19e32f811505f  eaxcli/commands.py
+3a18d285ada0b8b1  eaxcli/core.py
 0c29c1889cb3619b  eaxcli/datafolders.py
 e8163cc94927eb9f  eaxcli/db_cli.py
 d26e69ad1d5b587a  eaxcli/deploy.html
@@ -138,7 +142,7 @@ b574133419ff6396  eaxcli/info.py
 9abd048ff4ff806b  eaxcli/jobs_cli.py
 64e6bd0115ebe446  eaxcli/logkeep.py
 735b65cee889e698  eaxcli/logs_cli.py
-fc1e77261ed8e6b9  eaxcli/main.py
+3a6481f0ef23fcc7  eaxcli/main.py
 2b84c10422c78712  eaxcli/measure.py
 c0d4c8869fe83a9a  eaxcli/menu.py
 132363844ca13cbd  eaxcli/ocr_test.py
@@ -159,9 +163,9 @@ d7647b7c439bc5bb  eaxcli/schedules.py
 f1fbba34a71ad659  eaxcli/secrets.py
 04018eb91c2bf29f  eaxcli/secretsrot.py
 1d12753a803f2cf2  eaxcli/settings_cli.py
-57f9fc5cbb89b013  eaxcli/setup.py
+352ba52dbfc2d207  eaxcli/setup.py
 4319fd5882e14dce  eaxcli/signing.py
-dce6be82cf08fb7b  eaxcli/site_cli.py
+4255e435170bd69b  eaxcli/site_cli.py
 0165265a4f257342  eaxcli/sonar.py
 0acaded459dbc10d  eaxcli/stack.py
 b43c9eeefb15ac44  eaxcli/sync_demo.py
@@ -178,7 +182,7 @@ b7711cbc5035fb23  eaxpy.py
 8d750f17495bdcc7  googlef48bec6a2e459c79.html
 eeb1c55c45b32320  guides/backups-and-dr.md
 75bf1a8cb2df6bd0  guides/cloud.md
-38d92b835fb030d0  guides/deploy.md
+3997303643603eac  guides/deploy.md
 90c05e6532cc6e19  guides/images.md
 b1971ceaacdd07ca  guides/jenkins.md
 8c20ac0c6933e0a0  guides/passwords.md
@@ -192,6 +196,7 @@ e4e88eafe79465a4  guides/setup/dr-site.md
 dc437aa2a0e88d6b  guides/setup/external-db.md
 f2c3042d3d3af906  guides/setup/forgotten.md
 5b4a589f7459f96f  guides/setup/jenkins.md
+c482f8f63f583773  guides/setup/lab.md
 d06446298e6575d3  guides/setup/laptop.md
 5000f920ed91dd4b  guides/setup/lite.md
 a9733369db5c9038  guides/setup/move.md
@@ -205,8 +210,10 @@ e2f62832a1223118  guides/setup/restores.md
 c00b208db2561c3a  guides/setup/switch-to-dr.md
 f754423d1ab9bc96  guides/setup/upgrades.md
 e6183412086c2554  guides/testing.md
-b109614bc1777e9e  index.html
-28f1402b39ffb10c  install.sh
+64a6f320d176866c  index.html
+1f7fb4c8a8691635  install.sh
+06a33e4635fa5e03  lab/README.md
+abe55df7988721a1  lab/start.sh
 3e16901375b8a1e4  library/templates/own/README.md
 2e8cb0a0ccafefca  library/templates/togaf/.gitignore
 09cd7d6826e7d86c  library/templates/togaf/README.md
@@ -240,6 +247,6 @@ e75766e4c64c05a0  manual-tests/11-other-manual-checks/protea-claims-model.zip
 84745b6d6e61363d  manual-tests/README.md
 063d049a8dc84251  manual-tests/cases.json
 ea970e0ccabeb3ef  manual-tests/cases.py
-1ba3224b131e9e04  releases/LATEST.md
-4c94bb1779dc5e28  services/api/version.toml
+490480fca3c0d1c3  releases/LATEST.md
+3b9241723c8c9f03  services/api/version.toml
 30d86fce2d715469  sitemap.xml
