@@ -6,6 +6,7 @@
 e3b0c44298fc1c14  .nojekyll
 c6c6c878cbee95ba  AGENTS.md
 f244ea163c0cf1dd  CLAUDE.md
+94f68cdff4a0cae4  COMMON-COMMANDS.md
 7ab7a5b98acafac0  README.md
 d1b7d777099c9d7d  cloud/eax_cloud.py
 c2e910782ad309a4  cloud/proxy/templates/default.conf.template
@@ -239,6 +240,6 @@ e75766e4c64c05a0  manual-tests/11-other-manual-checks/protea-claims-model.zip
 84745b6d6e61363d  manual-tests/README.md
 063d049a8dc84251  manual-tests/cases.json
 ea970e0ccabeb3ef  manual-tests/cases.py
-cf9fb6269df6189a  releases/LATEST.md
+1ba3224b131e9e04  releases/LATEST.md
 4c94bb1779dc5e28  services/api/version.toml
 30d86fce2d715469  sitemap.xml
