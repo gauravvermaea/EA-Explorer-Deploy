@@ -9,7 +9,7 @@ f244ea163c0cf1dd  CLAUDE.md
 94f68cdff4a0cae4  COMMON-COMMANDS.md
 7ab7a5b98acafac0  README.md
 d1b7d777099c9d7d  cloud/eax_cloud.py
-c2e910782ad309a4  cloud/proxy/templates/default.conf.template
+158c076dda1fecb4  cloud/proxy/templates/default.conf.template
 eff8ad8856f0682d  cloud/services.json
 c577a84d518a644d  cloud/terraform/aws/main.tf
 631e64fe224027a5  cloud/terraform/aws/outputs.tf
@@ -63,7 +63,7 @@ ede7417f6700a242  deploy/postgres/standby/pg_hba.conf
 66f2e7f05a44188b  deploy/proxy/static/eax-maintenance.json
 3b0f7625a77c8811  deploy/proxy/static/eax-unavailable-operations.json
 3407134195f87b84  deploy/proxy/static/eax-unavailable-personal.json
-a21d90933b5c2a81  deploy/proxy/templates/default.conf.template
+3cd197fcddbc25be  deploy/proxy/templates/default.conf.template
 b119b9d064ec1a04  deploy/samples/README.md
 1097072d0798fe81  deploy/samples/cmdb-applications.csv
 58f1219f180f7c0b  deploy/secrets/README.md
@@ -161,7 +161,7 @@ f1fbba34a71ad659  eaxcli/secrets.py
 1d12753a803f2cf2  eaxcli/settings_cli.py
 57f9fc5cbb89b013  eaxcli/setup.py
 4319fd5882e14dce  eaxcli/signing.py
-33ac04736c08c93f  eaxcli/site_cli.py
+dce6be82cf08fb7b  eaxcli/site_cli.py
 0165265a4f257342  eaxcli/sonar.py
 0acaded459dbc10d  eaxcli/stack.py
 b43c9eeefb15ac44  eaxcli/sync_demo.py
@@ -205,7 +205,7 @@ e2f62832a1223118  guides/setup/restores.md
 c00b208db2561c3a  guides/setup/switch-to-dr.md
 f754423d1ab9bc96  guides/setup/upgrades.md
 e6183412086c2554  guides/testing.md
-6af72cd3a0f984f8  index.html
+b109614bc1777e9e  index.html
 28f1402b39ffb10c  install.sh
 3e16901375b8a1e4  library/templates/own/README.md
 2e8cb0a0ccafefca  library/templates/togaf/.gitignore
