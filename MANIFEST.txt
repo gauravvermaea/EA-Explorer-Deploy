@@ -28,7 +28,7 @@ b57d480576aab7cc  compose/server-external-db/README.md
 45c353aeeabdc73f  compose/server/README.md
 d5ad14dc5acd2e86  compose/test-runner/README.md
 7b97cdcd0900e9e0  deploy/compose/auth/docker-compose.certificate.yml
-f87d385c539b4d58  deploy/compose/docker-compose.lab.yml
+4446d68bbfe8432b  deploy/compose/docker-compose.lab.yml
 b7c53cc89149002a  deploy/compose/docker-compose.laptop.yml
 59b228e3e41eba3a  deploy/compose/docker-compose.lite.yml
 5761f4d9c83e4bc4  deploy/compose/docker-compose.server.yml
