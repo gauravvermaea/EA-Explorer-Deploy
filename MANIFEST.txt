@@ -213,7 +213,7 @@ e6183412086c2554  guides/testing.md
 64a6f320d176866c  index.html
 1f7fb4c8a8691635  install.sh
 1f3d4b02345547f5  lab/README.md
-0f996e4c236585b8  lab/start.sh
+8a3ea385624c14f1  lab/start.sh
 3e16901375b8a1e4  library/templates/own/README.md
 2e8cb0a0ccafefca  library/templates/togaf/.gitignore
 09cd7d6826e7d86c  library/templates/togaf/README.md
