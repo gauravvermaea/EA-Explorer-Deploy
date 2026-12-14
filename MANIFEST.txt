@@ -1,6 +1,6 @@
 # The files tools/deploy_repo.py made, from EA Explorer 19.0.0 (https://github.com/gauravvermaea/EA-Explorer).
 # Change them there; a file not listed here (.git, LICENSE) is this repository's own.
-07fa18624758ace2  .devcontainer/lab/devcontainer.json
+244d5285c057a936  .devcontainer/lab/devcontainer.json
 28316fb855cf6d74  .gitattributes
 7a64cb8ad380510b  .github/ISSUE_TEMPLATE/config.yml
 9a2c2db6847a8dcb  .gitignore
