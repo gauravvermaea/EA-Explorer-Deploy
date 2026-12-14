@@ -28,7 +28,7 @@ b57d480576aab7cc  compose/server-external-db/README.md
 45c353aeeabdc73f  compose/server/README.md
 d5ad14dc5acd2e86  compose/test-runner/README.md
 7b97cdcd0900e9e0  deploy/compose/auth/docker-compose.certificate.yml
-4446d68bbfe8432b  deploy/compose/docker-compose.lab.yml
+e089a2d87c5f4a60  deploy/compose/docker-compose.lab.yml
 b7c53cc89149002a  deploy/compose/docker-compose.laptop.yml
 59b228e3e41eba3a  deploy/compose/docker-compose.lite.yml
 5761f4d9c83e4bc4  deploy/compose/docker-compose.server.yml
@@ -62,6 +62,10 @@ ce4580e41d0a3623  deploy/postgres/certificate/pg_hba.conf
 ede7417f6700a242  deploy/postgres/standby/pg_hba.conf
 341a094a1cbb7979  deploy/postgres/standby/standby-entrypoint.sh
 332dea2eae85c4f4  deploy/proxy/lab/lab.conf.template
+e846bd6569c290e5  deploy/proxy/lab/static/eax-maintenance.html
+66f2e7f05a44188b  deploy/proxy/lab/static/eax-maintenance.json
+3b0f7625a77c8811  deploy/proxy/lab/static/eax-unavailable-operations.json
+3407134195f87b84  deploy/proxy/lab/static/eax-unavailable-personal.json
 5f0caa685db67eac  deploy/proxy/static/eax-maintenance.html
 66f2e7f05a44188b  deploy/proxy/static/eax-maintenance.json
 3b0f7625a77c8811  deploy/proxy/static/eax-unavailable-operations.json
@@ -213,7 +217,7 @@ e6183412086c2554  guides/testing.md
 64a6f320d176866c  index.html
 1f7fb4c8a8691635  install.sh
 2a1bf6377474ba3f  lab/README.md
-43d0bbfad3bf052c  lab/start.sh
+6faa3d97d904afeb  lab/start.sh
 3e16901375b8a1e4  library/templates/own/README.md
 2e8cb0a0ccafefca  library/templates/togaf/.gitignore
 09cd7d6826e7d86c  library/templates/togaf/README.md
