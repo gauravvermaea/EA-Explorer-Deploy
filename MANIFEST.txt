@@ -1,15 +1,15 @@
-# The files tools/deploy_repo.py made, from EA Explorer 19.0.0 (https://github.com/gauravvermaea/EA-Explorer).
+# The files tools/deploy_repo.py made, from EA Explorer 19.0.1 (https://github.com/gauravvermaea/EA-Explorer).
 # Change them there; a file not listed here (.git, LICENSE) is this repository's own.
-244d5285c057a936  .devcontainer/lab/devcontainer.json
+2e83fff124d03146  .devcontainer/lab/devcontainer.json
 28316fb855cf6d74  .gitattributes
 7a64cb8ad380510b  .github/ISSUE_TEMPLATE/config.yml
-9a2c2db6847a8dcb  .gitignore
+09b4d44765c7b66b  .gitignore
 e3b0c44298fc1c14  .nojekyll
 c6c6c878cbee95ba  AGENTS.md
 f244ea163c0cf1dd  CLAUDE.md
 94f68cdff4a0cae4  COMMON-COMMANDS.md
-5796fc92dfb77d1a  README.md
-d99ab7a6fd374ae3  cloud/eax_cloud.py
+7c13529707cbd257  README.md
+c995159dfff7873f  cloud/eax_cloud.py
 158c076dda1fecb4  cloud/proxy/templates/default.conf.template
 8ec36d64b170b435  cloud/services.json
 c577a84d518a644d  cloud/terraform/aws/main.tf
@@ -62,7 +62,7 @@ ce4580e41d0a3623  deploy/postgres/certificate/pg_hba.conf
 ede7417f6700a242  deploy/postgres/standby/pg_hba.conf
 341a094a1cbb7979  deploy/postgres/standby/standby-entrypoint.sh
 332dea2eae85c4f4  deploy/proxy/lab/lab.conf.template
-e846bd6569c290e5  deploy/proxy/lab/static/eax-maintenance.html
+58c60b9924b937a6  deploy/proxy/lab/static/eax-maintenance.html
 66f2e7f05a44188b  deploy/proxy/lab/static/eax-maintenance.json
 3b0f7625a77c8811  deploy/proxy/lab/static/eax-unavailable-operations.json
 3407134195f87b84  deploy/proxy/lab/static/eax-unavailable-personal.json
@@ -84,14 +84,14 @@ dad84f6205d4d6b3  deploy/superset/eax_import_reports.py
 a7d80ed0580d44ce  deploy/superset/reports-start.sh
 7346aef4d97bed3c  deploy/superset/superset-init.sh
 f0174210496de5d0  deploy/superset/superset_config.py
-720ab17f869e04f2  deploy/templates/eaexplorer.lab.env
-8906720b941a5616  deploy/templates/eaexplorer.laptop.env
-5f9b9e219b7b0b09  deploy/templates/eaexplorer.lite.env
-a0c4e614660e6099  deploy/templates/eaexplorer.server.env
+8cfd312d87ff9840  deploy/templates/eaexplorer.lab.env
+a064635024ea9135  deploy/templates/eaexplorer.laptop.env
+a2f8ee4eb21d4299  deploy/templates/eaexplorer.lite.env
+898c6683f4c5f495  deploy/templates/eaexplorer.server.env
 46722cdcbbc4ef76  docker-compose.yml
-b682adad8fd7a1bb  downloads/ea-explorer-basic.cmd
-01da569f6f2a0e84  downloads/ea-explorer-basic.sh
-8ade29bc5c5896b5  downloads/ea-explorer-lite.cmd
+ae18f75120465b3e  downloads/ea-explorer-basic.cmd
+95ba33ff85e65a44  downloads/ea-explorer-basic.sh
+763fc1bda5dd3abe  downloads/ea-explorer-lite.cmd
 a664f58e01bb4387  dr/README.md
 dd44c60c1a86fc68  dr/dr-common.ps1
 bde17980b95cb00d  dr/dr-common.sh
@@ -120,7 +120,7 @@ bc71566fd7ccaa4a  eaxcli/banner.py
 75e0936c4c4daf56  eaxcli/certs.py
 0593fb210c07af37  eaxcli/cmdrun.py
 eec29e12c8472384  eaxcli/command_tests.py
-78e19e32f811505f  eaxcli/commands.py
+81d36e671d519131  eaxcli/commands.py
 3a18d285ada0b8b1  eaxcli/core.py
 0c29c1889cb3619b  eaxcli/datafolders.py
 e8163cc94927eb9f  eaxcli/db_cli.py
@@ -137,7 +137,7 @@ be340afcffac4a44  eaxcli/estate.py
 e34be6275cf3baa0  eaxcli/estimate_cli.py
 81f0384d8de5260a  eaxcli/fullreport.py
 c3529bffcc81bf16  eaxcli/help.py
-114000043b420b14  eaxcli/help.txt
+9ff84f259f13e729  eaxcli/help.txt
 f79851e969608bfb  eaxcli/hostname.py
 81104c7a73356a44  eaxcli/images.py
 b574133419ff6396  eaxcli/info.py
@@ -186,7 +186,7 @@ b7711cbc5035fb23  eaxpy.py
 8d750f17495bdcc7  googlef48bec6a2e459c79.html
 eeb1c55c45b32320  guides/backups-and-dr.md
 75bf1a8cb2df6bd0  guides/cloud.md
-3997303643603eac  guides/deploy.md
+20e901c8e1cbd4c4  guides/deploy.md
 90c05e6532cc6e19  guides/images.md
 b1971ceaacdd07ca  guides/jenkins.md
 8c20ac0c6933e0a0  guides/passwords.md
@@ -214,10 +214,10 @@ e2f62832a1223118  guides/setup/restores.md
 c00b208db2561c3a  guides/setup/switch-to-dr.md
 f754423d1ab9bc96  guides/setup/upgrades.md
 e6183412086c2554  guides/testing.md
-64a6f320d176866c  index.html
-1f7fb4c8a8691635  install.sh
-2a1bf6377474ba3f  lab/README.md
-6faa3d97d904afeb  lab/start.sh
+f17b15a1850b9e06  index.html
+015167e7371f980d  install.sh
+ef2b0e3770e07f34  lab/README.md
+1da49e702a57819b  lab/start.sh
 3e16901375b8a1e4  library/templates/own/README.md
 2e8cb0a0ccafefca  library/templates/togaf/.gitignore
 09cd7d6826e7d86c  library/templates/togaf/README.md
@@ -251,6 +251,6 @@ e75766e4c64c05a0  manual-tests/11-other-manual-checks/protea-claims-model.zip
 84745b6d6e61363d  manual-tests/README.md
 063d049a8dc84251  manual-tests/cases.json
 ea970e0ccabeb3ef  manual-tests/cases.py
-490480fca3c0d1c3  releases/LATEST.md
-3b9241723c8c9f03  services/api/version.toml
+087f122951000838  releases/LATEST.md
+fc63c16860d7d1e2  services/api/version.toml
 30d86fce2d715469  sitemap.xml
