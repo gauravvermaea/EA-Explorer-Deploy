@@ -109,9 +109,34 @@ def heading(text: str) -> None:
     say(text, "cyan")
 
 
+_STAMPS = {"on": True}     # the date and time before every line on screen (D1239); off for the help, menus and screens
+
+
+def no_stamps() -> None:
+    """The help, the menus and the full screen: their lines as they are (D1239)."""
+    _STAMPS["on"] = False
+
+
+def stamps_on() -> bool:
+    """Whether lines on screen get the date and time: in a console, unless EAX_NO_STAMPS is set or no_stamps was called."""
+    try:
+        tty = sys.stdout.isatty()
+    except (AttributeError, ValueError):
+        tty = False
+    return _STAMPS["on"] and tty and not os.environ.get("EAX_NO_STAMPS")
+
+
+def on_screen(text: str) -> str:
+    """A line (or lines) as shown: each with the date and time to the second in front (owner, 18 Dec 2026, 20:15: "also
+    can all lines have time stamp", D1239; program lines already had it, D1225). The log keeps the text as it was."""
+    if not stamps_on():
+        return text
+    return "\n".join(stamped(line) for line in text.split("\n"))
+
+
 def say(text: str = "", colour: str = "") -> None:
-    """To the console (in colour) and to this run's log."""
-    print(paint(text, colour), flush=True)
+    """To the console (in colour, with the time, D1239) and to this run's log."""
+    print(paint(on_screen(text), colour), flush=True)
     log_only(text)
 
 
@@ -144,7 +169,7 @@ def start_log(name: str, rest: list[str]) -> None:
     _log["file"] = f
     log_only(f"=== eax {name} {' '.join(rest)}   {datetime.now().astimezone().isoformat()}")
     log_only(f"=== folder {ROOT}   Python {platform.python_version()}   {platform.platform()}   (eaxpy, D331)")
-    print(paint(f"Log: {path}", "grey"), flush=True)
+    print(paint(on_screen(f"Log: {path}"), "grey"), flush=True)
 
 
 def stop_log() -> None:
@@ -208,6 +233,18 @@ def hide_secrets(line: str) -> str:
 
 
 # ---------------------------------------------------------------- running programs
+_CLOCK = re.compile(r"^\d\d:\d\d:\d\d ")
+
+
+def stamped(line: str, now: datetime | None = None) -> str:
+    """A program's line as shown on screen: the date and time it came, to the second, on this machine's clock (owner,
+    18 Dec 2026, 06:28: "can we have a time stamp before them? Date and time to seconds?", D1225). A line that starts
+    with the test runner's own time (HH:MM:SS, the server's clock) shows this one instead; an empty line stays empty."""
+    if not line.strip():
+        return line
+    return f"{(now or datetime.now()).strftime('%Y-%m-%d %H:%M:%S')}  {_CLOCK.sub('', line, count=1)}"
+
+
 def run_logged(args: list[str], quiet: bool = False, mask: bool = False) -> int:
     """Runs a program; every output line goes to the console (unless quiet) and to the log; returns its exit code."""
     log_only("")
@@ -226,7 +263,7 @@ def run_logged(args: list[str], quiet: bool = False, mask: bool = False) -> int:
         if mask:
             line = hide_secrets(line)
         if not quiet:
-            print(line, flush=True)
+            print(stamped(line), flush=True)
         log_only(line)
     code = p.wait()
     log_only(f"< exit {code}")

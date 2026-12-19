@@ -27,6 +27,7 @@ from .core import (
     docker_ok,
     kind,
     log_path,
+    on_screen,
     say,
     setting,
     start_log,
@@ -147,11 +148,16 @@ def narrowed(rest: list[str]) -> bool:
 
 
 STEP_TIMES: dict[str, tuple[float, float]] = {}   # each step's start and end (owner, 1 Dec 2026, 14:28, D1045)
+AGAIN: dict = {"redo": None, "before": None}       # eax test full --failed: the steps to run again, and that full test (D1209)
 
 
 def full_step(title: str, run) -> tuple[str, bool, str]:
     """One step of the full test: (title, passed, why not); a step that breaks never stops the next one. Its start and
     end are kept in STEP_TIMES for the summary."""
+    if AGAIN["redo"] is not None and title not in AGAIN["redo"]:   # --failed: it passed last time (D1209)
+        from . import full_again
+        say(f"\n=== the full test: {title}: passed last time, not run again")
+        return full_again.not_again(title, AGAIN["before"])
     say(f"\n=== the full test: {title}")
     t0 = time.time()
     try:
@@ -163,6 +169,20 @@ def full_step(title: str, run) -> tuple[str, bool, str]:
     finally:
         STEP_TIMES[title] = (t0, time.time())
     return title, code in (0, None), "" if code in (0, None) else f"ended with {code}"
+
+
+KEEP_STOPPED = "EAX_KEEP_STOPPED"     # release_test.KEEP_STOPPED: those tests leave this installation stopped (D1234)
+
+
+def start_once(run=None, clock=time.time) -> tuple[str, bool, str]:
+    """This installation started once after the release, upgrade, release pack and lifecycle tests (D1234), as a step
+    of the full test; always run, also with --failed (the summary needs EA Explorer up)."""
+    title = "EA Explorer started again"
+    say(f"\n=== the full test: {title} (once, after the tests that stop it)")
+    t0 = clock()
+    code = (run or run_self)(["up", "--wait-all"])
+    STEP_TIMES[title] = (t0, clock())
+    return title, code == 0, "" if code == 0 else f"eax up --wait-all ended with {code}"
 
 
 def drill_folders(root: Path = ROOT) -> tuple[Path, Path]:
@@ -199,8 +219,17 @@ def full_summary(steps: list[tuple[str, bool, str]], began: float | None = None,
         try:
             from . import fullreport
             who = os.environ.get("USERNAME") or os.environ.get("USER") or ""
-            summary = fullreport.gather(WORK / "tests", began, steps, version=version(), by=who, times=STEP_TIMES)
+            sonar_since = (sonar_done_before() or (0, "", None))[2]    # its folder made before the test (D1232)
+            from . import resource_watch
+            used = resource_watch.summary(resource_watch.read(WORK / "tests" / resource_watch.FILE), STEP_TIMES)
+            summary = fullreport.gather(WORK / "tests", began, steps, version=version(), by=who, times=STEP_TIMES,
+                                        sonar_since=sonar_since, resources=used)
             folder = fullreport.write(WORK / "tests", summary)
+            try:                                       # the journeys it had: what eax test full --new compares with (D1209)
+                from . import full_again
+                full_again.keep_journeys(folder, ROOT)
+            except Exception as exc:  # noqa: BLE001 - the summary stands without it; --new then asks for a whole run
+                say(f"The list of journeys could not be kept: {exc}", "yellow")
             for line in fullreport.console(summary, str(folder / "failures.md")):    # the two tables (D1158)
                 say(line)
             say(f"The summary page: {folder / 'index.html'} (System admin > Self-test > Summary)")
@@ -294,7 +323,25 @@ def clean(command: str, rest: list[str], wait_all: bool) -> int:
         else:
             say(f"No {ENV_REL} yet: nothing running to bring down; going straight to clean-run.", "yellow")
     os.environ["EAX_BUILD_PULL"] = "1"         # the last step builds on fresh base images (R3.12, D673)
+    watch: list = []
+    try:
+        return _clean_steps(command, rest, steps, full_test, watch)
+    finally:
+        for w in watch:
+            w.stop()
+
+
+def _clean_steps(command: str, rest: list[str], steps: list[list[str]], full_test: bool, watch: list) -> int:
+    """clean()'s steps, each a run of its own, then (clean-restart-full-test) the wait and test full. The full test's
+    memory and CPU are watched from just after the cleanup (which deletes work/) to its summary (D1233)."""
     for step in steps:
+        if full_test and step[0] == "init" and not watch:
+            from . import resource_watch
+            watch.append(resource_watch.Watch(WORK / "tests" / resource_watch.FILE).start(fresh=True))
+            os.environ["EAX_WATCH_KEEP"] = "1"     # test full below uses these samples and starts no watch of its own
+        if full_test and step[0] == "up":
+            before_full_up(rest)
+            os.environ["EAX_COVERAGE_FRESH"] = "1"
         say("")
         say(f"=== {EAX} {' '.join(step)}", "cyan")
         code = run_self(step)
@@ -311,6 +358,77 @@ def clean(command: str, rest: list[str], wait_all: bool) -> int:
         say(f"=== {EAX} {' '.join(step)}", "cyan")
         return run_self(step)
     return 0
+
+
+BEFORE_FULL_UP = "before-full-up"     # called by .\eax and ./eax.sh only, so not in the help (D1238)
+SONAR_BEFORE_FILE = "sonar-before"    # the scan's "<exit code> <start> <end>" for .\eax and ./eax.sh to read (D1238)
+
+
+def before_full_up(rest: list[str], to_file: bool = False) -> None:
+    """What clean-restart-full-test does just before up (D1232): code coverage on (by default) or refused with
+    --no-coverage, set before the API's first start so test full needs no restart of the API; then the SonarQube scan
+    with nothing of EA Explorer running. The Python form keeps the scan's result in its environment for test full; the
+    launchers (eax.ps1 and eax.sh), which run the clean restart's steps themselves, call this as `before-full-up` and
+    read it from work/sonar-before (to_file), which they delete once read (D1238; owner, 18 Dec 2026, 20:07: "it looks
+    like its starting eax and not first running sonar")."""
+    if "--no-coverage" in rest:
+        stack.coverage_refused(True)
+    else:
+        stack.coverage_switch(True)
+    if not sonar_first(rest):
+        return
+    scan_before_up()
+    if to_file:
+        try:
+            (WORK / SONAR_BEFORE_FILE).write_text(os.environ.get(SONAR_BEFORE, ""), encoding="utf-8", newline="\n")
+        except OSError:
+            say("The scan's result could not be kept for test full: it scans again.", "yellow")
+
+
+def coverage_wanted(rest: list[str], full: bool) -> tuple[bool, bool]:
+    """(measured for this test, switched off for it) (D1232): the full test measures unless --no-coverage; another
+    self-test measures for this run only with --coverage and otherwise follows the config file, so a scheduled smoke
+    test never restarts the API."""
+    off = "--no-coverage" in rest
+    if full:
+        return not off, off
+    return "--coverage" in rest and not off, off
+
+
+def sonar_first(rest: list[str]) -> bool:
+    """Whether clean-restart-full-test scans before EA Explorer is started (D1232; owner, 18 Dec 2026, 18:45: "in clean
+    restart full test do sonar scan before you bring ea explorer up only if we are doing a full test"): not with
+    --no-sonar, nor when only part of the self-test runs, nor with --failed or --new (test full decides those)."""
+    return not ("--no-sonar" in rest or "--failed" in rest or "--new" in rest or narrowed(rest))
+
+
+SONAR_BEFORE = "EAX_SONAR_BEFORE"      # the scan made before up: "<exit code> <start> <end>", read by test full (D1232)
+
+
+def scan_before_up(run=None, clock=time.time) -> int:
+    """The SonarQube scan with nothing of EA Explorer running (D1232): it reads only the source, so its memory (SonarQube,
+    its search engine and the scanner, 2 to 3 GB) is never added to the running installation's. A failed scan does not
+    stop the clean restart: test full reports it as its SonarQube step and does not scan again."""
+    say("")
+    say(f"=== {EAX} test sonar (before EA Explorer starts, so it never runs beside it)", "cyan")
+    t0 = clock()
+    code = (run or run_self)(["test", "sonar"])
+    os.environ[SONAR_BEFORE] = f"{code} {t0} {clock()}"
+    if code != 0:
+        say(f"The SonarQube scan ended with {code}: the clean restart goes on, and test full reports it.", "yellow")
+    return code
+
+
+def sonar_done_before() -> tuple[bool, str, float, float] | None:
+    """The scan clean-restart-full-test made before up (D1232), as (passed, why not, start, end); None when there was none."""
+    got = (os.environ.get(SONAR_BEFORE) or "").split()
+    if len(got) != 3:
+        return None
+    try:
+        code, t0, t1 = int(got[0]), float(got[1]), float(got[2])
+    except ValueError:
+        return None
+    return code == 0, "" if code == 0 else f"ended with {code} (scanned before EA Explorer started)", t0, t1
 
 
 def restart(wait_all: bool) -> int:
@@ -646,6 +764,12 @@ def dispatch(command: str, rest: list[str], wait_all: bool) -> None:
         stack.interactive([*api, command], rest)
     elif command == "check-backup":     # every backup file read and checked (D968)
         stack.interactive([*api, "check"], rest)
+    elif command == "test" and "full" in rest and "--detach" in rest:   # in the background (D1200)
+        from . import detach
+        return detach.start(rest)
+    elif command == "test" and rest[:1] == ["status"]:   # how far a detached full test has got (D1200)
+        from . import detach
+        return detach.status()
     elif command == "test" and "--build" in rest:   # only build the test runner image (D570; the Self-test page's button)
         say("Building the test runner (about 1.5 GB, 5 to 15 minutes the first time): base image, Python packages, "
             "Chromium, scanners.")
@@ -690,9 +814,21 @@ def dispatch(command: str, rest: list[str], wait_all: bool) -> None:
     elif command == "upgrade":          # one release up: the DR check, the upgrade, the final check (Release 22, D982)
         from . import upgrade
         return upgrade.main(rest)
+    elif command == "update-here":      # Windows: the update run on this computer, in this window (D1197)
+        from . import hostupdate
+        return hostupdate.main(rest)
+    elif command == "release-pack":     # a release whole in one folder, to install or upgrade with no internet (D1196)
+        from . import releasepack
+        return releasepack.main(rest)
     elif command == "test" and rest[:1] == ["upgrade"]:   # the release before upgraded to this candidate and back (R22.12)
         from . import upgrade_test
         return upgrade_test.main(rest[1:])
+    elif command == "test" and rest[:1] == ["release-pack"]:   # release packs made, installed and upgraded from (D1196)
+        from . import releasepack_test
+        return releasepack_test.main(rest[1:])
+    elif command == "test" and rest[:1] == ["lifecycle"]:   # backups, restores, DR and upgrades end to end (D1198)
+        from . import lifecycle_test
+        return lifecycle_test.main(rest[1:])
     elif command == "test" and rest[:1] == ["release"]:   # the release as people get it, like the DR drill (D980)
         from . import release_test
         return release_test.main(rest[1:])
@@ -716,6 +852,24 @@ def dispatch(command: str, rest: list[str], wait_all: bool) -> None:
             # and restore test should not ask me anything"); it runs from eax itself, one command after another
             from . import backup_restore
             last = "full" in rest and "--ci" not in rest
+            # code coverage only when asked for (D1231; owner, 18 Dec 2026, 18:23: "Have full test and code coverage as
+            # an option so that we enable it when needed"): the API measures for this test, the dev check measures its
+            # unit tests; without --coverage neither does (lighter and quicker)
+            # on by default again (D1232; owner, 18 Dec 2026, 18:45: "keep code coverage on by default, we will switch it
+            # off with switch please"): --no-coverage leaves it out. Other self-tests (a scheduled smoke test on a server)
+            # follow the config file and measure for one run only with --coverage, as before, so nothing restarts the API
+            # unasked
+            coverage, switched_off = coverage_wanted(rest, last)
+            rest = [a for a in rest if a != "--coverage" and a != "--no-coverage"]
+            fresh = os.environ.get("EAX_COVERAGE_FRESH") != "1"
+            if not switched_off:
+                stack.coverage_refused(False)         # one left by a test that was cut off: not this test's
+            if coverage:
+                stack.coverage_for_this_run(restart=fresh)
+            else:
+                stack.coverage_switch(False)          # one left by a test that was cut off: not this test's
+                if switched_off:
+                    stack.coverage_off_for_this_run(restart=fresh)
             # the full test from the command line does everything but the benchmark (owner, 21 Nov 2026, 13:06: "can dev
             # check be part pf full test along with sonar this way one full test will do everything excpt performance
             # ttest. Its ok if we can only do this from command line"; D823): the dev check first (its unit tests'
@@ -732,8 +886,31 @@ def dispatch(command: str, rest: list[str], wait_all: bool) -> None:
                 atexit.register(_sonar.after_tests)    # and at the end however it ends: a failure, Ctrl+C
                 stack.mark_full_test(True)             # a scheduled backup waits until it has finished (D1014)
                 atexit.register(stack.mark_full_test, False)
+                if os.environ.get("EAX_WATCH_KEEP") != "1":    # memory and CPU through the run (D1233)
+                    from . import resource_watch
+                    atexit.register(resource_watch.Watch(WORK / "tests" / resource_watch.FILE).start(fresh=True).stop)
             no_sonar, no_dr, no_release = "--no-sonar" in rest, "--no-dr" in rest, "--no-release" in rest
-            part = last and narrowed(rest)            # only part of the self-test: no backup and restore, Sonar or DR
+            # only what failed, or only what is new, since the last full test (D1209)
+            from . import full_again
+            again = "--failed" if "--failed" in rest else "--new" if "--new" in rest else ""
+            rest = [a for a in rest if a not in full_again.FLAGS]
+            before = full_again.last_full(WORK / "tests") if last and again else None
+            if last and again and before is None:
+                raise Failure(f"No full test to go on from in {WORK / 'tests'}: run {EAX} test full once, then {again}.")
+            redo = full_again.failed_steps(before) if again == "--failed" else None
+            if again == "--new":
+                try:
+                    fresh = full_again.new_journeys(before, ROOT)
+                except ValueError as exc:
+                    raise Failure(str(exc)) from exc
+                say(f"Only what is new since {before['_folder'].name}: the dev check, then "
+                    + (f"{len(fresh)} new journey(s): {', '.join(fresh)}." if fresh else "no new journey (the self-test is left out)."))
+                rest += full_again.self_test_args(fresh)
+            if redo is not None:
+                say(f"Only what failed in {before['_folder'].name}: " + (", ".join(sorted(redo)) or "nothing failed") + ".")
+            AGAIN["redo"], AGAIN["before"] = redo, before   # full_step: with --failed, a step that passed is not run again
+            part = last and narrowed(rest)   # only part of the self-test: no backup and restore, Sonar or DR
+            part = part or (last and again == "--new")   # --new: only the new journeys (D1209)
             if part:
                 say("Only part of the self-test was asked for (--suite, --role, --area, --journey or --pages-only): "
                     "the dev check and that part run; the backup and restore test, SonarQube and the DR drill are left out.")
@@ -741,13 +918,16 @@ def dispatch(command: str, rest: list[str], wait_all: bool) -> None:
                 from . import preflight
                 preflight.check()
             if last and "--no-dev-check" not in rest:
-                steps.append(full_step("dev check", lambda: dev_cli_main(["check"])))
+                steps.append(full_step("dev check", lambda: dev_cli_main(["check", *([] if coverage else ["--no-coverage"])])))
             no_upgrade = "--no-upgrade" in rest       # the upgrade test (R22.12, D982); left out inside a DR copy
             no_commands = "--no-commands" in rest     # every safe eax command (R9.14), last (D992); its pipelines are tested on their own
             no_mirror = "--no-mirror" in rest         # the site mirror both ways with the simulator (owner, 29 Nov 2026, 11:52)
             no_ocr = "--no-ocr" in rest               # the OCR suite (owner, 1 Dec 2026, 20:00: "add ocr to full test", D1057)
+            no_packs = "--no-release-pack" in rest    # release packs made, installed and upgraded from (D1196)
+            no_lifecycle = "--no-lifecycle" in rest   # backups, restores, DR and upgrades end to end (D1198)
             rest = [a for a in rest if a not in ("--no-dev-check", "--no-sonar", "--no-dr", "--no-release", "--no-upgrade",
-                                                 "--no-commands", "--no-mirror", "--no-ocr")]
+                                                 "--no-commands", "--no-mirror", "--no-ocr", "--no-release-pack",
+                                                 "--no-lifecycle")]
             # a self-test already running (one a schedule started, run 7: the 08:00 smoke test): waited for, never
             # run beside it; building the runner again would end it, and two runs share the test data (D1016)
             stack.wait_for_self_test(say)
@@ -760,17 +940,28 @@ def dispatch(command: str, rest: list[str], wait_all: bool) -> None:
             stack.backup_helpers()
             failed = None
             t_self = time.time()
+            self_args = [*rest, "--version", version()]
+            if redo is not None:                    # --failed: the self-test's failed checks only (eax test failed)
+                self_args = ["failed", "--version", version()]
+            skip_self = (redo is not None and "self-test" not in redo) or (again == "--new" and "--journey" not in rest)
             try:
-                stack.interactive([*ops, "test"], [*rest, "--version", version()])
+                if not skip_self:
+                    stack.interactive([*ops, "test"], self_args)
             except Failure as exc:
                 failed = exc
             STEP_TIMES["self-test"] = (t_self, time.time())
             if last:
-                steps.append(("self-test", failed is None, str(failed or "")))
+                steps.append(full_again.not_again("self-test", before) if redo is not None and skip_self
+                             else ("self-test", True, "no new journey: not run (--new)") if skip_self
+                             else ("self-test", failed is None, str(failed or "")))
                 # first what tests the site as it runs, then what stops, copies or installs it (owner, 1 Dec 2026, 13:31:
                 # "the tests on the site are done first including mirroring and stuff and we do the backup restore,
                 # deployment new site etc later", D1041)
-                if not no_sonar and not part:
+                before_up = sonar_done_before()   # clean-restart-full-test scanned before up (D1232): not again
+                if before_up is not None and not no_sonar and not part:
+                    STEP_TIMES["SonarQube scan"] = before_up[2:]
+                    steps.append(("SonarQube scan", before_up[0], before_up[1]))
+                elif not no_sonar and not part:
                     from . import sonar as sonar_
                     steps.append(full_step("SonarQube scan", lambda: sonar_.main([])))
                 if not no_mirror and not part:    # the site pairing both ways against the simulator, nothing committed
@@ -782,19 +973,48 @@ def dispatch(command: str, rest: list[str], wait_all: bool) -> None:
                 if not no_ocr and not part:       # the OCR suite on the site as it runs, nothing switched (D1044, D1057)
                     from . import ocr_test
                     steps.append(full_step("OCR test", lambda: ocr_test.main([])))
+                # the lifecycle test runs the backup cases (L7) and the DR drill (L8) on an installation made as a site
+                # makes it: here they run once, there (D1234; owner, 18 Dec 2026, 19:07: "Fix 1 and 2"); without the
+                # lifecycle test (--no-lifecycle) they run on this installation as before
+                in_lifecycle = not no_lifecycle and not part and (AGAIN["redo"] is None or "lifecycle test" in AGAIN["redo"])
                 if not part:
                     steps.append(full_step("backup and restore test", lambda: backup_restore.main([])))
                     # then every model, project and scheduled backup case (D971)
-                    from . import backup_cases
-                    steps.append(full_step("backup and restore cases", lambda: backup_cases.main([])))
+                    if in_lifecycle:
+                        say("\n=== the full test: backup and restore cases: in the lifecycle test (L7), not twice")
+                    else:
+                        from . import backup_cases
+                        steps.append(full_step("backup and restore cases", lambda: backup_cases.main([])))
                 if not no_dr and not part:
-                    steps.append(full_step("DR drill", dr_drill))
+                    if in_lifecycle:
+                        say("\n=== the full test: DR drill: in the lifecycle test (L8), not twice")
+                    else:
+                        steps.append(full_step("DR drill", dr_drill))
+                # the release, upgrade, release pack and lifecycle tests each stop this installation for the ports: it
+                # stays stopped between them and is started once after the last (D1234), not after each
+                stopped_tests = not part and not (no_release and no_upgrade and no_packs and no_lifecycle)
+                if stopped_tests:
+                    os.environ[KEEP_STOPPED] = "1"
+                    # GitHub's published releases read once for these tests, not by each (D1252: its limit on calls
+                    # without a sign-in stopped the release pack and lifecycle tests on 19 Dec 2026)
+                    from .releases import MEMO
+                    os.environ[MEMO] = str(WORK / "tests" / f"published-releases-{time.strftime('%Y%m%dT%H%M%SZ', time.gmtime())}.json")
                 if not no_release and not part:   # the release images and the basic install, as people get them (D980)
                     from . import release_test
                     steps.append(full_step("release test", lambda: release_test.main([])))
                 if not no_upgrade and not part:   # the release before upgraded to this candidate and back (R22.12, D982)
                     from . import upgrade_test
                     steps.append(full_step("upgrade test", lambda: upgrade_test.main([])))
+                if not no_packs and not part:     # release packs, as a site with no internet uses them (D1196)
+                    from . import releasepack_test
+                    steps.append(full_step("release pack test", lambda: releasepack_test.main([])))
+                if not no_lifecycle and not part:  # backups, restores, DR and upgrades end to end, eax commands only (D1198)
+                    from . import lifecycle_test
+                    steps.append(full_step("lifecycle test", lambda: lifecycle_test.main([])))
+                if stopped_tests:
+                    os.environ.pop(KEEP_STOPPED, None)
+                    os.environ.pop(MEMO, None)
+                    steps.append(start_once())
                 _sonar.after_tests()               # SonarQube stops once the tests are done (D1011)
                 stack.mark_full_test(False)
                 return full_summary(steps, began)
@@ -857,6 +1077,9 @@ def main(argv: list[str]) -> int:
         return menu.main(argv[1:])
     command = command or "help"
     rest = [a for a in argv[1:] if a]
+    if command in ("help", "-h", "--help", "/?", "console", "document") or any(a in ("--help", "-h", "/?") for a in rest):
+        from . import core as _core
+        _core.no_stamps()                     # the help and the menus as they are; every other line with its time (D1239)
     if command in ("help", "-h", "--help", "/?"):
         return show_help(rest[0] if rest else "", rest[1] if len(rest) > 1 else "")
     if any(a in ("--help", "-h", "/?") for a in rest):
@@ -870,6 +1093,9 @@ def main(argv: list[str]) -> int:
     try:
         if command in ("clean-run", "clean-debug", "clean-restart", "clean-restart-full-test"):
             return clean(command, rest, wait_all)
+        if command == BEFORE_FULL_UP:           # not typed by people: the launchers' clean-restart-full-test calls it (D1238)
+            before_full_up(rest, to_file=True)    # never stops the clean restart: test full reports the scan
+            return 0
         if command == "restart":
             return restart(wait_all)
         if command == "cleanup":
@@ -985,7 +1211,7 @@ def main(argv: list[str]) -> int:
         say("Stopped (Ctrl+C).", "yellow")
     finally:
         if log_path():
-            print(f"Log: {log_path()}")
+            print(on_screen(f"Log: {log_path()}"))                # with the time, as every line (D1239)
         stop_log()
     return 1 if failed else 0
 

@@ -34,7 +34,16 @@ SERVICES = {
     "backups": ("EAX_SERVICE_BACKUPS", ["backup"]),
     "library": ("EAX_SERVICE_LIBRARY", ["library"]),
     "views": ("EAX_SERVICE_VIEWS", ["views"]),
+    "antivirus": ("EAX_SERVICE_ANTIVIRUS", ["clamav"]),      # virus scanning (ClamAV), off on a laptop unless set on (D1236)
 }
+OFF_BY_DEFAULT = {"antivirus"}          # on a laptop only; on everywhere else (owner, 18 Dec 2026, 19:51)
+NOT_IN = {"antivirus": ("lite",)}       # not in Lite or the Lab at all: no container, nothing pulled (owner, 19:54)
+
+
+def not_used() -> list[str]:
+    """The containers of the optional services this kind of installation does not have (D1236: ClamAV in Lite)."""
+    kind = setting("EAX_DEPLOYMENT", "laptop").strip().lower()
+    return [c for n, (_s, cs) in SERVICES.items() if kind in NOT_IN.get(n, ()) for c in cs]
 CORE = ["db", "setup", "proxy", "web", "keycloak", "api"]
 STARTUP_PY = ("import json,urllib.request as u; d=json.load(u.urlopen('http://localhost:8000/api/startup',timeout=20)); "
               "print(d['overall']+'|'+', '.join(p['key']+': '+p['status'] for p in d['parts']))")
@@ -42,7 +51,11 @@ STARTUP_PY = ("import json,urllib.request as u; d=json.load(u.urlopen('http://lo
 
 def service_on(name: str) -> bool:
     """Whether an optional service is switched on in the config file."""
-    default = setting("EAX_MCP_ENABLED", "on") if name == "mcp" else "on"
+    kind = setting("EAX_DEPLOYMENT", "laptop").strip().lower()
+    if kind in NOT_IN.get(name, ()):
+        return False
+    laptop = kind == "laptop"
+    default = setting("EAX_MCP_ENABLED", "on") if name == "mcp" else "off" if name in OFF_BY_DEFAULT and laptop else "on"
     return setting(SERVICES[name][0], default).lower() not in ("off", "false", "0", "no", "disabled")
 
 
@@ -51,6 +64,40 @@ def write_services_file() -> None:
     lines = ["# Written by EA Explorer from eaexplorer.env: the service switches only (D191). Do not edit; change eaexplorer.env."]
     lines += [f"{SERVICES[n][0]}={'on' if service_on(n) else 'off'}" for n in SERVICES]
     (WORK / "services.env").write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
+
+
+def write_dms_workers_file() -> None:
+    """work/dms/workers.env: Documents' processes only (no secrets), read by Documents as it starts (D1228; the ops helper
+    writes it too when they are changed on System Admin > Jobs)."""
+    lines = ["# Written by EA Explorer from eaexplorer.env: Documents' processes (D1228). Do not edit; change eaexplorer.env."]
+    for key, low in (("EAX_MAYAN_WEB_WORKERS", 1), ("EAX_MAYAN_WORKER_CONCURRENCY", 0)):
+        try:
+            n = int(setting(key, ""))
+        except ValueError:
+            continue
+        if low <= n <= 16:
+            lines.append(f"{key}={n}")
+    (WORK / "dms").mkdir(parents=True, exist_ok=True)
+    (WORK / "dms" / "workers.env").write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
+
+
+DB_MEMORY = (("EAX_DB_SHARED_BUFFERS_MB", 128, 65536), ("EAX_DB_EFFECTIVE_CACHE_SIZE_MB", 128, 262144))
+
+
+def write_db_memory_file() -> None:
+    """work/db/memory.env: the database's cache memory only (no secrets), read by the database as it starts (D1229;
+    deploy/postgres/start/db-start.sh; the ops helper writes it too when it is changed on System Admin > Health and
+    monitoring > Containers). Nothing set (a laptop): the file says nothing and PostgreSQL keeps its own defaults."""
+    lines = ["# Written by EA Explorer from eaexplorer.env: the database's cache memory (D1229). Do not edit; change eaexplorer.env."]
+    for key, low, high in DB_MEMORY:
+        try:
+            n = int(setting(key, ""))
+        except ValueError:
+            continue
+        if low <= n <= high:
+            lines.append(f"{key}={n}")
+    (WORK / "db").mkdir(parents=True, exist_ok=True)
+    (WORK / "db" / "memory.env").write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
 
 
 def off_containers() -> list[str]:
@@ -69,8 +116,9 @@ def api_servers() -> int:
 
 def tiers() -> dict[str, list[str]]:
     """The containers to start first and those after."""
-    off = off_containers()
-    on = [s for s in compose_out(["config", "--services"]) if s not in off]
+    unused = not_used()
+    off = [c for c in off_containers() if c not in unused]
+    on = [s for s in compose_out(["config", "--services"]) if s not in off and s not in unused]
     return {"first": [s for s in on if s in CORE], "later": [s for s in on if s not in CORE], "off": off}
 
 
@@ -175,6 +223,8 @@ def testrunner_ready() -> None:
 def up(names: list[str], wait_everything: bool, no_throw: bool = False) -> int:
     """Starts the stack (or some parts), first the core then the rest."""
     write_services_file()
+    write_dms_workers_file()
+    write_db_memory_file()
     if published_images_here() != 0:
         if no_throw:
             return 1
@@ -184,7 +234,9 @@ def up(names: list[str], wait_everything: bool, no_throw: bool = False) -> int:
         return compose(["up", "-d", "--build", *(scale if "api" in names else []), *names], no_throw=no_throw)
     if os.environ.get("EAX_BUILD_PULL") == "1" and not _published():   # a clean rebuild (R3.12, D673); published: pulled above
         say("Fetching the current base images and building on them (a clean rebuild)...", "cyan")
-        compose(["pull", "--ignore-buildable", "--quiet"], no_throw=True)
+        unused = not_used()               # nothing pulled for a service this installation does not have (D1236)
+        wanted = [s for s in compose_out(["config", "--services"]) if s not in unused] if unused else []
+        compose(["pull", "--ignore-buildable", "--quiet", *wanted], no_throw=True)
         # --no-cache too (D951): with a base image that had not changed, Docker kept the Debian fixes' layer it built
         # before, so a fix released since (libzstd1, CVE-2026-124851, full test of 26 Nov 2026) never came in
         code = compose(["build", "--pull", "--no-cache"], no_throw=no_throw)
@@ -336,6 +388,8 @@ def set_service(name: str, value: str) -> None:
     copy = copy_config(f"{name}-{value}")
     write_setting(SERVICES[name][0], value, drop="EAX_MCP_ENABLED" if name == "mcp" else "")
     write_services_file()
+    write_dms_workers_file()
+    write_db_memory_file()
     say(f"{SERVICES[name][0]}={value} written (the config file before is kept as work/config-history/{copy}).")
     names = SERVICES[name][1]
     if names[0] == "api":
@@ -513,6 +567,84 @@ def wait_for_self_test(say, minutes: int = 120, pause: float = 30, clock=time.ti
         return False
     say(f"  it has finished ({int((clock() - t0) / 60)} minutes): this test starts now.")
     return True
+
+
+COVERAGE_SWITCH = "coverage-on"      # work/coverage-on: the API measures code coverage from its next start (D1231)
+
+
+def coverage_switch(on: bool) -> None:
+    """work/coverage-on written (a test asked for code coverage) or taken away."""
+    f = WORK / COVERAGE_SWITCH
+    try:
+        if on:
+            f.write_text(f"asked {time.strftime('%Y-%m-%d %H:%M:%S')}\n", encoding="utf-8", newline="\n")
+        else:
+            f.unlink(missing_ok=True)
+    except OSError:
+        pass
+
+
+def coverage_for_this_run(restart: bool = True) -> None:
+    """Code coverage for this test (D1231; on by default since D1232, --no-coverage leaves it out). The switch is written and the API restarted, so it
+    measures from its start (a fresh clean restart needs no second one); the switch goes when the test ends. With
+    EAX_COVERAGE=on in the config file it is measured always and nothing is restarted."""
+    import atexit
+    if setting("EAX_COVERAGE", "off").strip().lower() in ("on", "1", "true", "yes"):
+        say("Code coverage: measured always here (EAX_COVERAGE=on in the config file).")
+        coverage_switch(False)       # one clean-restart-full-test wrote before up: not needed here (D1232)
+        return
+    coverage_switch(True)
+    atexit.register(coverage_switch, False)
+    if restart:
+        say("Code coverage (on by default): the API restarts to measure from its start (about a minute)...")
+        compose(["restart", "api"])
+        wait_core(10)
+    say("Code coverage is measured for this test (--no-coverage leaves it out).")
+
+
+COVERAGE_OFF = "coverage-off"      # work/coverage-off: the API does not measure from its next start (D1232)
+
+
+def coverage_refused(off: bool) -> None:
+    """work/coverage-off written (a test ran with --no-coverage) or taken away."""
+    f = WORK / COVERAGE_OFF
+    try:
+        if off:
+            f.write_text(f"--no-coverage {time.strftime('%Y-%m-%d %H:%M:%S')}\n", encoding="utf-8", newline="\n")
+        else:
+            f.unlink(missing_ok=True)
+    except OSError:
+        pass
+
+
+def _coverage_back() -> None:
+    """After a test run with --no-coverage: the switch taken away and the API restarted, so it measures again as the
+    config file says (D1232)."""
+    coverage_refused(False)
+    say("Code coverage back on: the API restarts to measure again (about a minute)...")
+    try:
+        compose(["restart", "api"])
+    except Exception as exc:  # noqa: BLE001 - said; the next eax up or restart measures again anyway
+        say(f"The API was not restarted ({exc}): it measures again from its next start.", "yellow")
+
+
+def coverage_off_for_this_run(restart: bool = True) -> None:
+    """--no-coverage (D1232; owner, 18 Dec 2026, 18:45: "keep code coverage on by default, we will switch it off with
+    switch please"): with EAX_COVERAGE=on the API is restarted without measuring for this test (a fresh clean restart
+    started it so already), and restarted measuring again once the test ends. With EAX_COVERAGE=off it is not measured
+    anyway and nothing is restarted."""
+    import atexit
+    if setting("EAX_COVERAGE", "off").strip().lower() not in ("on", "1", "true", "yes"):
+        say("Code coverage: not measured for this test (--no-coverage).")
+        coverage_refused(False)      # one clean-restart-full-test wrote before up: not needed here (D1232)
+        return
+    coverage_refused(True)
+    atexit.register(_coverage_back)
+    if restart:
+        say("Code coverage switched off (--no-coverage): the API restarts without measuring (about a minute)...")
+        compose(["restart", "api"])
+        wait_core(10)
+    say("Code coverage is not measured for this test (--no-coverage); it is again once the test ends.")
 
 
 def mark_full_test(on: bool) -> None:

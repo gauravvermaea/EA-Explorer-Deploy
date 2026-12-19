@@ -17,18 +17,30 @@ $AllArgs = @($args | ForEach-Object { [string]$_ })
 $script:NoColor = ($AllArgs -contains "--no-color") -or [bool]$env:NO_COLOR -or [bool]$env:EAX_NO_COLOR -or [bool]$env:CI -or
                   [Console]::IsOutputRedirected
 $AllArgs = @($AllArgs | Where-Object { $_ -ne "--no-color" })
-if ($script:NoColor) {
-    # every Write-Host in this script, without its colours
-    function Write-Host {
-        param([Parameter(Position = 0, ValueFromRemainingArguments = $true)][object[]]$Object, [object]$ForegroundColor,
-              [object]$BackgroundColor, [switch]$NoNewline, [object]$Separator = " ")
-        Microsoft.PowerShell.Utility\Write-Host -Object (@($Object) -join [string]$Separator) -NoNewline:$NoNewline
+# every Write-Host in this script (the program lines it passes on included): the date and time to the second before
+# each line (owner, 18 Dec 2026, 20:15: "also can all lines have time stamp", D1239; as eaxcli/core.py stamped), and
+# without its colours when asked (R2.10). Not on the help, the menus or the full screen ($script:StampLines below).
+$script:StampLines = $false
+$script:MidLine = $false
+function Write-Host {
+    param([Parameter(Position = 0, ValueFromRemainingArguments = $true)][object[]]$Object, [object]$ForegroundColor,
+          [object]$BackgroundColor, [switch]$NoNewline, [object]$Separator = " ")
+    $text = @($Object) -join [string]$Separator
+    if ($script:StampLines -and -not $script:MidLine -and $text.Trim()) { $text = "$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')  $text" }
+    $script:MidLine = [bool]$NoNewline
+    $p = @{ Object = $text; NoNewline = $NoNewline }
+    if (-not $script:NoColor) {
+        if ($ForegroundColor) { $p.ForegroundColor = $ForegroundColor }
+        if ($BackgroundColor) { $p.BackgroundColor = $BackgroundColor }
     }
+    Microsoft.PowerShell.Utility\Write-Host @p
 }
 # no command in a console: the full screen (R3.1; it falls back to the numbered menu, R2.29); redirected or in a
 # script: the help, as before
 $Command = if ($AllArgs.Count -gt 0) { $AllArgs[0] } elseif ([Console]::IsInputRedirected) { "help" } else { "screen" }
 $AskedFor = $Command          # as typed, for <command> --help
+$script:StampLines = ($Command -notin @("help", "screen", "menu", "console", "document")) -and ($AllArgs -notcontains "--help") -and
+                     -not $env:EAX_NO_STAMPS     # D1239
 if ($Command -eq "run") { $Command = "up" }   # run: the everyday start, the same as up
 if ($Command -eq "stop") { $Command = "down" }   # stop: the same as down (the data is kept)
 $Rest = @($AllArgs | Select-Object -Skip 1)
@@ -295,11 +307,26 @@ $Services = [ordered]@{
     "backups"    = @("EAX_SERVICE_BACKUPS", @("backup"))
     "library"    = @("EAX_SERVICE_LIBRARY", @("library"))
     "views"      = @("EAX_SERVICE_VIEWS", @("views"))
+    "antivirus"  = @("EAX_SERVICE_ANTIVIRUS", @("clamav"))      # virus scanning (D1236, D1241)
 }
+# virus scanning: off on a laptop unless switched on, and not part of Lite or the Lab at all (D1236; as
+# eaxcli/stack.py and services/api/eax/services.py; owner, 18 Dec 2026, 21:14: "why is clamav up by default?", D1241)
+$OffByDefault = @{ "antivirus" = @("laptop") }
+$NotIn = @{ "antivirus" = @("lite") }
+function Get-Kind { return (Get-Setting "EAX_DEPLOYMENT" "laptop").ToLower() }
+function Test-ServiceUsed([string]$Name) { return -not ($NotIn.ContainsKey($Name) -and (Get-Kind) -in $NotIn[$Name]) }
 function Test-ServiceOn([string]$Name) {
-    $default = if ($Name -eq "mcp") { Get-Setting "EAX_MCP_ENABLED" "on" } else { "on" }
+    if (-not (Test-ServiceUsed $Name)) { return $false }
+    $default = if ($Name -eq "mcp") { Get-Setting "EAX_MCP_ENABLED" "on" }
+               elseif ($OffByDefault.ContainsKey($Name) -and (Get-Kind) -in $OffByDefault[$Name]) { "off" } else { "on" }
     $v = (Get-Setting $Services[$Name][0] $default).ToLower()
     return -not ($v -in @("off", "false", "0", "no", "disabled"))
+}
+# the containers this kind of installation does not have at all: never made, started or pulled (D1236, D1241)
+function Get-UnusedContainers {
+    $unused = @()
+    foreach ($n in $Services.Keys) { if (-not (Test-ServiceUsed $n)) { $unused += $Services[$n][1] } }
+    return $unused
 }
 # work\services.env: the switches only (no secrets), read by the api container
 function Write-ServicesFile {
@@ -310,7 +337,9 @@ function Write-ServicesFile {
 # compose services of the switched-off optional services (not the api, which stays on)
 function Get-OffContainers {
     $off = @()
-    foreach ($n in $Services.Keys) { if (-not (Test-ServiceOn $n) -and $Services[$n][1][0] -ne "api") { $off += $Services[$n][1] } }
+    foreach ($n in $Services.Keys) {
+        if ((Test-ServiceUsed $n) -and -not (Test-ServiceOn $n) -and $Services[$n][1][0] -ne "api") { $off += $Services[$n][1] }
+    }
     return $off
 }
 # up (all services): starts everything but the switched-off services; those are created, not started, so the
@@ -349,7 +378,8 @@ function Get-Tiers {
     if ($all.Count -eq 0) {   # not known: the core still starts; the rest is said not started (Invoke-Later), never skipped silently
         return @{ First = @($CoreServices); Later = @(); Off = @(); Unknown = $true }
     }
-    $on = @($all | Where-Object { $_ -notin $off })
+    $unused = @(Get-UnusedContainers)
+    $on = @($all | Where-Object { $_ -notin $off -and $_ -notin $unused })
     return @{ First = @($on | Where-Object { $_ -in $CoreServices }); Later = @($on | Where-Object { $_ -notin $CoreServices }); Off = $off; Unknown = $false }
 }
 # one look at the containers failed because Windows could not start docker.exe (out of memory: "The paging file is too
@@ -428,7 +458,11 @@ function Invoke-Up([string[]]$Names, [switch]$NoThrow) {
         if ($LASTEXITCODE -ne 0) { if ($NoThrow) { return 1 }; throw "Not every image could be pulled (see above)." }
     } elseif ($env:EAX_BUILD_PULL -eq "1") {   # a clean rebuild: fresh base images, with their fixes (R3.12, D673)
         Write-Log "Fetching the current base images and building on them (a clean rebuild)..." "Cyan"
-        Invoke-Compose @("pull", "--ignore-buildable", "--quiet") -NoThrow | Out-Null
+        $unused = @(Get-UnusedContainers)
+        if ($unused.Count -gt 0) {   # not ClamAV's image in Lite or the Lab (D1241)
+            $wanted = @(Get-ServiceNames | Where-Object { $_ -notin $unused })
+            Invoke-Compose (@("pull", "--ignore-buildable", "--quiet") + $wanted) -NoThrow | Out-Null
+        } else { Invoke-Compose @("pull", "--ignore-buildable", "--quiet") -NoThrow | Out-Null }
         # --no-cache too (D951): an unchanged base image kept the Debian fixes' layer built before, without newer fixes
         $code = Invoke-Compose @("build", "--pull", "--no-cache") -NoThrow:$NoThrow
         if ($code -ne 0) { return $code }
@@ -538,6 +572,7 @@ function Show-Services {
 function Set-Service([string]$Name, [string]$Value) {
     if (-not $Services.Contains($Name)) { throw "Unknown service '$Name'. One of: $($Services.Keys -join ', ')" }
     if ($Value -notin @("on", "off")) { throw "Say on or off: .\eax service $Name on" }
+    if (-not (Test-ServiceUsed $Name)) { throw "This kind of installation ($(Get-Kind)) has no $Name (D1236): your own computer's antivirus checks files here." }
     $history = Join-Path $WorkDir "config-history"
     New-Item -ItemType Directory -Force -Path $history | Out-Null
     $copy = "eaexplorer.env.$((Get-Date).ToUniversalTime().ToString('yyyyMMdd-HHmmss')).$($env:USERNAME -replace '[^A-Za-z0-9_.-]', '-').$Name-$Value"
@@ -672,7 +707,8 @@ function Show-Logins {
         @("user_global_architect", "eax-user", "Architect on every model"),
         @("user_project_admin", "eax-user", "Project Admin of the sample architecture project (runs its setup and people)"),
         @("user_lead_architect", "eax-user", "Lead Architect of the sample architecture project"),
-        @("user_stakeholder", "eax-user", "Stakeholder of the sample architecture project (reads; approves documents in 13.1)")
+        @("user_stakeholder", "eax-user", "Stakeholder of the sample architecture project (reads; approves documents in 13.1)"),
+        @("user_project_manager", "eax-user", "Project Manager of the sample and demo projects (plan, tasks, people, sign-off; no model content)")
     )
     foreach ($t in $tests) { $rows += ,@("Test user ($($t[1]))", $t[0], $testPw, $t[2]) }
     # Write-Host, never Write-Log: no password goes in a log (D975)
@@ -883,6 +919,26 @@ function Get-Version {
 }
 # Runs a command in a container with this console attached, so it can ask (choose a backup, type RESTORE) and show
 # progress as it comes; the restore keeps its own log in work\backups\restores
+# The test runner for this version (D1197): built from the code; in an installation made from the deploy repository
+# (EAX_IMAGES_FROM=registry) there is nothing to build it from, so it is pulled with the release's images (the full test of
+# 15 Dec 2026: the basic install's smoke test stopped at once, "the test runner image ... is not there")
+function Get-TestRunner {
+    if ((Get-Setting "EAX_IMAGES_FROM" "") -eq "registry") {
+        & (Join-Path $PSScriptRoot "eaxpy.ps1") images pull --with-tests --missing
+        if ($LASTEXITCODE -ne 0) { throw "The test runner could not be pulled (see above): is this release published, and can this machine reach the registry?" }
+    } else {
+        Invoke-Compose @("--profile", "test", "build", "testrunner") | Out-Null
+    }
+}
+
+# Windows: the update the operations helper prepared runs here, in this window, once its command has ended (D1197; the
+# full test of 15 Dec 2026: the helper refused to start the updater on Windows, so no Windows installation could update)
+function Invoke-HostUpdate {
+    if (-not (Test-Path (Join-Path $PSScriptRoot "work/updates/host-run.json"))) { return }
+    & (Join-Path $PSScriptRoot "eaxpy.ps1") update-here
+    if ($LASTEXITCODE -ne 0) { throw "The update ended with exit ${LASTEXITCODE}: .\eax update --status says where it stopped." }
+}
+
 function Invoke-Interactive([string[]]$Target, [string[]]$Arguments) {
     Write-Log "> docker compose exec $($Target -join ' ') $($Arguments -join ' ')  (interactive: output in this window, not in this log)"
     $old = $ErrorActionPreference; $ErrorActionPreference = "Continue"
@@ -1010,6 +1066,18 @@ if ($Command -in @("clean-run", "clean-debug", "clean-restart", "clean-restart-f
     # release in the release test's install, "Not every image could be pulled")
     try {
         foreach ($step in $steps) {
+            if ($fullTest -and $step[0] -eq "up") {
+                # code coverage set and SonarQube scanned before EA Explorer starts (D1232, D1238): the scan never runs
+                # beside it; test full reads the scan's result and does not scan again
+                $env:EAX_TYPED = ".\eax"
+                & (Join-Path $PSScriptRoot "eaxpy.ps1") before-full-up @RestArgs
+                $env:EAX_COVERAGE_FRESH = "1"
+                $sonarFile = Join-Path $WorkDir "sonar-before"
+                if (Test-Path $sonarFile) {
+                    $env:EAX_SONAR_BEFORE = (Get-Content $sonarFile -Raw).Trim()
+                    Remove-Item $sonarFile -ErrorAction SilentlyContinue
+                }
+            }
             Write-Host ""
             Write-Host "=== .\eax $($step -join ' ')" -ForegroundColor Cyan
             & $PSCommandPath @step
@@ -1031,7 +1099,10 @@ if ($Command -in @("clean-run", "clean-debug", "clean-restart", "clean-restart-f
         [string[]]$testArgs = @("test", "full") + @($RestArgs | Where-Object { "$_".StartsWith("--") -and $_ -notin @("--certificate", "--password") })
         Write-Host ""
         Write-Host "=== .\eax $($testArgs -join ' ')" -ForegroundColor Cyan
-        & $PSCommandPath @testArgs
+        try { & $PSCommandPath @testArgs }
+        finally {   # this window's, not the script's (D1159): a later test full scans again and measures afresh
+            Remove-Item Env:EAX_SONAR_BEFORE, Env:EAX_COVERAGE_FRESH -ErrorAction SilentlyContinue
+        }
         exit $LASTEXITCODE
     }
     exit 0
@@ -1118,7 +1189,7 @@ if ($Command -eq "menu") {   # the numbered menu (R2.29): one Python program for
     & (Join-Path $PSScriptRoot "eaxpy.ps1") menu
     exit $LASTEXITCODE
 }
-if (($Command -in @("init", "certs", "deploy", "secrets", "packs", "schedule", "persist", "folders", "allow", "drill", "dr-pack", "sign", "verify", "db", "ticket", "jobs", "optimise", "estimate", "dev", "jenkins", "setup", "upgrade", "sync-sim", "sync-demo", "access", "hostname", "settings", "site", "errors", "sonar", "images", "diag")) -or ($Command -eq "logs" -and $RestArgs.Count -gt 0 -and $RestArgs[0] -in @("backup", "clean")) -or ($Command -eq "test" -and ($RestArgs -contains "--reset-survival" -or $RestArgs -contains "backup-restore" -or $RestArgs -contains "restore" -or $RestArgs -contains "full" -or $RestArgs -contains "sonar" -or $RestArgs[0] -eq "jenkins" -or $RestArgs[0] -eq "commands" -or $RestArgs[0] -eq "backup-cases" -or $RestArgs[0] -eq "release" -or $RestArgs[0] -eq "upgrade" -or $RestArgs[0] -eq "site-mirror" -or $RestArgs[0] -eq "ocr" -or $RestArgs -contains "--url"))) {   # packs (D546); schedule (D559); test --reset-survival (D561); test backup-restore, restore, full (R5.6-B1)
+if (($Command -in @("init", "certs", "deploy", "secrets", "packs", "schedule", "persist", "folders", "allow", "drill", "dr-pack", "sign", "verify", "db", "ticket", "jobs", "optimise", "estimate", "dev", "jenkins", "setup", "upgrade", "release-pack", "update-here", "sync-sim", "sync-demo", "access", "hostname", "settings", "site", "errors", "sonar", "images", "diag")) -or ($Command -eq "logs" -and $RestArgs.Count -gt 0 -and $RestArgs[0] -in @("backup", "clean")) -or ($Command -eq "test" -and ($RestArgs -contains "--reset-survival" -or $RestArgs -contains "backup-restore" -or $RestArgs -contains "restore" -or $RestArgs -contains "full" -or $RestArgs -contains "sonar" -or $RestArgs[0] -eq "jenkins" -or $RestArgs[0] -eq "commands" -or $RestArgs[0] -eq "backup-cases" -or $RestArgs[0] -eq "release" -or $RestArgs[0] -eq "upgrade" -or $RestArgs[0] -eq "release-pack" -or $RestArgs[0] -eq "lifecycle" -or $RestArgs[0] -eq "status" -or $RestArgs[0] -eq "site-mirror" -or $RestArgs[0] -eq "ocr" -or $RestArgs -contains "--url"))) {   # packs (D546); schedule (D559); test --reset-survival (D561); test backup-restore, restore, full (R5.6-B1)
     # phase 36 (D498, D504): one Python program for every form (D500); eaxpy.ps1 fetches uv and Python into work\tools
     $env:EAX_TYPED = ".\eax"   # messages then say .\eax, as typed, not .\eaxpy (R14)
     & (Join-Path $PSScriptRoot "eaxpy.ps1") $Command @RestArgs
@@ -1219,8 +1290,8 @@ try {
         "delete-restore" { Start-BackupHelpers; Invoke-Interactive @("ops", "python3", "/app/ops.py", "delete-restore") $RestArgs }
         "app-backup" { Invoke-Interactive @("api", "python", "-m", "eax.backups_cli", "backup") $RestArgs }
         "import" { Invoke-Interactive @("api", "python", "-m", "eax.deliveries_cli") $RestArgs }
-        "update" { Start-BackupHelpers; Invoke-Interactive @("ops", "python3", "/app/ops.py", "update") $RestArgs }      # phase 36, D417
-        "rollback" { Start-BackupHelpers; Invoke-Interactive @("ops", "python3", "/app/ops.py", "rollback") $RestArgs }
+        "update" { Start-BackupHelpers; Invoke-Interactive @("ops", "python3", "/app/ops.py", "update") $RestArgs; Invoke-HostUpdate }      # phase 36, D417; D1197
+        "rollback" { Start-BackupHelpers; Invoke-Interactive @("ops", "python3", "/app/ops.py", "rollback") $RestArgs; Invoke-HostUpdate }
         "restore-model" { Invoke-Interactive @("api", "python", "-m", "eax.backups_cli", "restore") $RestArgs }
         "model-backup" { Invoke-Interactive @("api", "python", "-m", "eax.backups_cli", "model-backup") $RestArgs }      # D970
         "project-backup" { Invoke-Interactive @("api", "python", "-m", "eax.backups_cli", "project-backup") $RestArgs }  # D970
@@ -1248,7 +1319,7 @@ try {
                 Invoke-Interactive @("api", "python", "-m", "eax.testing.cli", $RestArgs[0]) @($RestArgs | Select-Object -Skip 1)
             } elseif ($RestArgs -contains "--build") {      # only build the runner image (D570; the Self-test page's button)
                 Write-Host "Building the test runner (about 1.5 GB, 5 to 15 minutes the first time): base image, Python packages, Chromium, scanners."
-                Invoke-Compose @("--profile", "test", "build", "testrunner") | Out-Null
+                Get-TestRunner
                 Write-Host "The test runner is built."
             } elseif ($which.Count -gt 0) {
                 $rest = @($RestArgs | Where-Object { $_ -ne $which[0] })
@@ -1256,7 +1327,7 @@ try {
             } else {
                 # always prepare the runner first (D584): seconds when it is current, rebuilt when the code or version changed
                 Write-Host "Preparing the test runner... (the first time about 5 to 15 minutes; seconds when it is current)"
-                Invoke-Compose @("--profile", "test", "build", "testrunner") | Out-Null
+                Get-TestRunner
                 Start-BackupHelpers
                 Invoke-Interactive @("ops", "python3", "/app/ops.py", "test") ($RestArgs + @("--version", (Get-Version)))
             }

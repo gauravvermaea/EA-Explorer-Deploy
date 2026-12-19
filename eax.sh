@@ -228,6 +228,17 @@ mask() {
 
 # ------------------------------------------------------------------ settings and compose
 # Value of a setting, without surrounding single or double quotes
+# The test runner for this version (D1197): built from the code; in an installation made from the deploy repository
+# (EAX_IMAGES_FROM=registry) there is nothing to build it from, so it is pulled with the release's images (the full test
+# of 15 Dec 2026: the basic install's smoke test stopped at once, "the test runner image ... is not there")
+test_runner() {
+  if [ "$(setting EAX_IMAGES_FROM)" = registry ]; then
+    "$BASH" ./eaxpy.sh images pull --with-tests --missing
+  else
+    compose --profile test build testrunner
+  fi
+}
+
 setting() {
   local v
   v=$(grep -E "^$1=" "$ENV_FILE" 2>/dev/null | head -n1 | cut -d= -f2- | tr -d '\r') || true
@@ -346,20 +357,29 @@ run_compose() {
 }
 
 # ------------------------------------------------------------------ optional services (D191)
-SERVICE_NAMES="reports documents drawio mcp change_log backups library views"
+SERVICE_NAMES="reports documents drawio mcp change_log backups library views antivirus"
 service_setting() {
   case "$1" in reports) echo EAX_SERVICE_REPORTS ;; documents) echo EAX_SERVICE_DOCUMENTS ;; drawio) echo EAX_SERVICE_DRAWIO ;;
     mcp) echo EAX_SERVICE_MCP ;; change_log) echo EAX_SERVICE_CHANGE_LOG ;; backups) echo EAX_SERVICE_BACKUPS ;;
-    library) echo EAX_SERVICE_LIBRARY ;; views) echo EAX_SERVICE_VIEWS ;; *) return 1 ;; esac
+    library) echo EAX_SERVICE_LIBRARY ;; views) echo EAX_SERVICE_VIEWS ;; antivirus) echo EAX_SERVICE_ANTIVIRUS ;; *) return 1 ;; esac
+}
+# virus scanning: off on a laptop unless switched on, not part of Lite or the Lab at all (D1236, D1241)
+service_used() { [ "$1" != antivirus ] || [ "$(kind | tr '[:upper:]' '[:lower:]')" != lite ]; }
+unused_containers() {
+  local n out=""
+  for n in $SERVICE_NAMES; do service_used "$n" || out="$out $(service_containers "$n")"; done
+  echo "$out"
 }
 # compose services in start order (mcp and change_log run inside the api container)
 service_containers() {
   case "$1" in reports) echo "reports-init reports" ;; documents) echo "dms-broker dms" ;; drawio) echo drawio ;;
-    mcp|change_log) echo api ;; backups) echo backup ;; library) echo library ;; views) echo views ;; esac
+    mcp|change_log) echo api ;; backups) echo backup ;; library) echo library ;; views) echo views ;; antivirus) echo clamav ;; esac
 }
 service_on() {
   local d=on v
+  service_used "$1" || return 1
   [ "$1" = mcp ] && d=$(setting EAX_MCP_ENABLED on)
+  [ "$1" = antivirus ] && [ "$(kind | tr '[:upper:]' '[:lower:]')" = laptop ] && d=off
   v=$(setting "$(service_setting "$1")" "$d" | tr '[:upper:]' '[:lower:]')
   case "$v" in off|false|0|no|disabled) return 1 ;; *) return 0 ;; esac
 }
@@ -375,6 +395,7 @@ off_containers() {
   local n out=""
   for n in $SERVICE_NAMES; do
     service_on "$n" && continue
+    service_used "$n" || continue
     [ "$(service_containers "$n")" = api ] && continue
     out="$out $(service_containers "$n")"
   done
@@ -396,9 +417,10 @@ api_servers() {
 CORE_SERVICES="db setup proxy web keycloak api"
 tiers() {  # sets FIRST, LATER and OFF
   local s
+  local unused; unused=$(unused_containers)
   OFF=$(off_containers); FIRST=""; LATER=""
   for s in $(compose config --services); do
-    case " $OFF " in *" $s "*) continue ;; esac
+    case " $OFF $unused " in *" $s "*) continue ;; esac
     case " $CORE_SERVICES " in *" $s "*) FIRST="$FIRST $s" ;; *) LATER="$LATER $s" ;; esac
   done
 }
@@ -482,7 +504,14 @@ up_services() {
     "$BASH" ./eaxpy.sh images pull $([ "${EAX_BUILD_PULL:-}" = 1 ] || echo --missing) || return 1
   elif [ "${EAX_BUILD_PULL:-}" = 1 ]; then   # a clean rebuild: fresh base images, with their fixes (R3.12, D673)
     echo "Fetching the current base images and building on them (a clean rebuild)..."
-    compose pull --ignore-buildable --quiet || true
+    if [ -n "$(unused_containers | tr -d ' ')" ]; then   # not ClamAV's image in Lite or the Lab (D1241)
+      local unused wanted="" s; unused=$(unused_containers)
+      for s in $(compose config --services); do case " $unused " in *" $s "*) ;; *) wanted="$wanted $s" ;; esac; done
+      # shellcheck disable=SC2086
+      compose pull --ignore-buildable --quiet $wanted || true
+    else
+      compose pull --ignore-buildable --quiet || true
+    fi
     # --no-cache too (D951): an unchanged base image kept the Debian fixes' layer built before, without newer fixes
     compose build --pull --no-cache || return 1
   fi
@@ -526,6 +555,7 @@ set_service() {
   local n="${1:-}" v="${2:-}" key copy
   key=$(service_setting "$n") || { err "unknown service '$n'. One of: $SERVICE_NAMES"; exit 1; }
   case "$v" in on|off) ;; *) err "say on or off: ./eax.sh service $n on"; exit 1 ;; esac
+  service_used "$n" || { err "this kind of installation ($(kind)) has no $n (D1236): your own computer's antivirus checks files here"; exit 1; }
   mkdir -p "$WORK_DIR/config-history"
   copy="eaexplorer.env.$(date -u +%Y%m%d-%H%M%S).$(echo "${USER:-eax}" | tr -c 'A-Za-z0-9_.\n-' '-').$n-$v"
   cp -p "$ENV_FILE" "$WORK_DIR/config-history/$copy"
@@ -655,7 +685,8 @@ show_logins_on_screen() {
              "user_global_architect|eax-user|Architect on every model" \
              "user_project_admin|eax-user|Project Admin of the sample architecture project (runs its setup and people)" \
              "user_lead_architect|eax-user|Lead Architect of the sample architecture project" \
-             "user_stakeholder|eax-user|Stakeholder of the sample architecture project (reads; approves documents in 13.1)"; do
+             "user_stakeholder|eax-user|Stakeholder of the sample architecture project (reads; approves documents in 13.1)" \
+             "user_project_manager|eax-user|Project Manager of the sample and demo projects (plan, tasks, people, sign-off; no model content)"; do
     IFS='|' read -r u r n <<< "$row"
     printf '  %-32s %-22s %-16s %s\n' "$r" "$u" "$tpw" "$n"
   done
@@ -826,8 +857,10 @@ unknown_command() {
 # ------------------------------------------------------------------ commands
 # eax test --reset-survival: settings outlive a real reset (D561); eax test backup-restore, restore and full: the backup
 # and restore test runs one command after another from eax itself (R5.6-B1): one Python program for every form
-if [ "$CMD" = "test" ]; then case " $* " in *" test backup-cases "*|*" test release "*|*" test upgrade "*|*" --reset-survival "*|*" backup-restore "*|*" restore "*|*" full "*|*" sonar "*|*" test jenkins "*|*" test commands "*|*" test site-mirror "*|*" test ocr "*|*" --url "*) exec "$BASH" ./eaxpy.sh "$@" ;; esac; fi
+if [ "$CMD" = "test" ]; then case " $* " in *" test backup-cases "*|*" test release "*|*" test upgrade "*|*" test release-pack "*|*" test lifecycle "*|*" test status "*|*" --reset-survival "*|*" backup-restore "*|*" restore "*|*" full "*|*" sonar "*|*" test jenkins "*|*" test commands "*|*" test site-mirror "*|*" test ocr "*|*" --url "*) exec "$BASH" ./eaxpy.sh "$@" ;; esac; fi
 [ "$CMD" = upgrade ] && exec "$BASH" ./eaxpy.sh "$@"   # one release up, the safe way (Release 22, D982)
+[ "$CMD" = release-pack ] && exec "$BASH" ./eaxpy.sh "$@"   # a release whole in one folder, for no internet (D1196)
+[ "$CMD" = update-here ] && exec "$BASH" ./eaxpy.sh "$@"    # the updater on this computer (Windows; D1197)
 [ "$CMD" = sync-sim ] && exec "$BASH" ./eaxpy.sh "$@"   # the site mirror simulator (owner, 29 Nov 2026)
 [ "$CMD" = sync-demo ] && exec "$BASH" ./eaxpy.sh "$@"   # site pairing shown live (owner, 29 Nov 2026, 17:15)
 case "$CMD" in
@@ -876,6 +909,15 @@ case "$CMD" in
     fi
     export EAX_BUILD_PULL=1   # the last step builds on fresh base images (R3.12, D673)
     for step in "${steps[@]}"; do
+      if [ "$CMD" = clean-restart-full-test ] && [ "${step%% *}" = up ]; then
+        # code coverage set and SonarQube scanned before EA Explorer starts (D1232, D1238); test full does not scan again
+        EAX_TYPED=./eax.sh "$BASH" ./eaxpy.sh before-full-up "${@:2}" || true
+        export EAX_COVERAGE_FRESH=1
+        if [ -f "$WORK_DIR/sonar-before" ]; then
+          EAX_SONAR_BEFORE=$(tr -d '\r\n' < "$WORK_DIR/sonar-before"); export EAX_SONAR_BEFORE
+          rm -f "$WORK_DIR/sonar-before"
+        fi
+      fi
       echo; echo "=== ./eax.sh $step"
       # shellcheck disable=SC2086
       "$BASH" "./$(basename "${BASH_SOURCE[0]}")" $step || { err "./eax.sh $step failed; $CMD stopped there."; exit 1; }
@@ -979,7 +1021,7 @@ case "$CMD" in
   test) shift                                                              # the self-test (phase 36.1, D367, D529)
         case " $* " in *" --build "*)                                          # only build the runner image (D570)
           echo "Building the test runner (about 1.5 GB, 5 to 15 minutes the first time): base image, Python packages, Chromium, scanners."
-          compose --profile test build testrunner && echo "The test runner is built."; exit $? ;;
+          test_runner && echo "The test runner is ready."; exit $? ;;
         esac
         if [ "${1:-}" = "clean" ]; then shift                                 # delete every test run's data (R2.0.1, D593)
           compose exec api python -m eax.testing.cli clean all "$@"; exit $?
@@ -1012,7 +1054,7 @@ case "$CMD" in
           compose exec api python -m eax.testing.cli "$READ" $REST
         else
           echo "Preparing the test runner... (the first time about 5 to 15 minutes; seconds when it is current)"   # D584
-          compose --profile test build testrunner || { err "the test runner could not be built."; exit 1; }
+          test_runner || { err "the test runner could not be built or pulled."; exit 1; }
           VER=$(sed -n 's/^version = "\(.*\)"/\1/p' services/api/version.toml)
           backup_helpers; compose exec ops python3 /app/ops.py test "$@" --version "$VER"
         fi ;;

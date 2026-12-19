@@ -143,6 +143,7 @@ volumes:
   eax-sonar-data:        # SonarQube's own database and index (Release 8): the test profile only
   eax-sonar-extensions:
   eax-sonar-cache:       # the scanner's downloaded analysers
+  eax-clamav:            # ClamAV's virus signatures (D1236), kept between starts so it starts in seconds
 
 services:
 
@@ -467,9 +468,14 @@ services:
       EAX_DB_NAME: ${EAX_DB_NAME:-eaexplorer}
       EAX_SUPERSET_DB_HOST: ${EAX_SUPERSET_DB_HOST:-db}            # R2.50: its own server when set
       EAX_SUPERSET_DB_PORT: ${EAX_SUPERSET_DB_PORT:-5432}
+    # its cache memory as set on System Admin > Health and monitoring > Containers (D1229): work/db/memory.env, read as it starts
+    # (deploy/postgres/start/db-start.sh adds -c shared_buffers and -c effective_cache_size, then the image's own start)
+    command: ["/bin/sh", "/eax-pg-start/db-start.sh", "postgres"]
     volumes:
       - ${EAX_DATA_DIR:-eax-pgdata}:/var/lib/postgresql/data
       - ./deploy/postgres/initdb:/docker-entrypoint-initdb.d:ro
+      - ./deploy/postgres/start:/eax-pg-start:ro
+      - ./work/db:/eax-db:ro
     networks: [backend]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres -d postgres"]
@@ -532,6 +538,29 @@ services:
       retries: 30
       start_period: 60s
 
+  # ---------------------------------------------------------------- virus scanning (off by default, D1236)
+  # ClamAV (owner, 18 Dec 2026, 19:33: "Please build this feature with warning that the container is off"): every file
+  # uploaded into EA Explorer is sent to it before it is kept (eax/antivirus.py); off by default (EAX_SERVICE_ANTIVIRUS=off:
+  # its signatures take about 1 to 1.5 GB of memory), and the screens say uploads are not checked while it is off. Its
+  # own freshclam brings the signatures up to date several times a day (the frontend network reaches the internet; the
+  # API reaches it on the backend). eax up makes the container and leaves it stopped while it is off.
+  clamav:
+    image: ${EAX_IMAGE_CLAMAV:-clamav/clamav:stable}
+    <<: [*restart, *logging]
+    environment:                     # the largest file it checks: as big as the largest upload (eax/antivirus.py)
+      CLAMD_CONF_StreamMaxLength: 200M
+      CLAMD_CONF_MaxFileSize: 200M
+      CLAMD_CONF_MaxScanSize: 400M
+    volumes:
+      - eax-clamav:/var/lib/clamav
+    networks: [backend, frontend]
+    healthcheck:
+      test: ["CMD", "clamdcheck.sh"]
+      interval: 60s
+      timeout: 15s
+      retries: 3
+      start_period: 900s
+
   # ---------------------------------------------------------------- diagrams (out of the box)
   drawio:
     # our own draw.io: the published image plus EA Explorer's plugin for drawn views (phase 28, D354, D396)
@@ -577,6 +606,7 @@ services:
     <<: [*restart, *logging]
     # the server starts at once; the report dashboards and datasets load in the background (R2.39)
     command: ["/bin/sh", "/app/eax/reports-start.sh"]
+    # its web workers: EAX_REPORTS_WORKERS in the config file (reports-start.sh; D1228), one when not set
     env_file: work/config.env     # the config file without its passwords and keys (R6-F1)
     environment:
       <<: *folders
@@ -638,4 +668,6 @@ services:
     volumes:
       - ${EAX_DOCS_DIR:-eax-docs}:/var/lib/mayan
       - ./deploy/secrets:/eax-secrets:ro
+      # its processes as set on System Admin > Jobs (D1228): work/dms/workers.env, read as it starts (mayan-start.sh)
+      - ./work/dms:/eax-dms:ro
     networks: [frontend, backend]

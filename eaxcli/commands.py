@@ -28,7 +28,7 @@ NOT_ALLOWED = set(";|&$`<>()\\\"'\n\r\t*?![]{}~#")
 
 OFFLINE = {"stop", "restart", "up", "update", "rollback", "restore", "restore-app", "maintenance", "standby"}
 WIPE = {"cleanup", "clean-run", "clean-restart", "clean-debug", "clean-restart-full-test"}
-HOST = {"init", "check", "trust", "deploy", "document", "schedule", "persist", "drill", "dr-pack"}   # secrets, certs: from the web too (R6-S1)
+HOST = {"init", "check", "trust", "deploy", "document", "schedule", "persist", "drill", "dr-pack", "release-pack", "update-here"}   # secrets, certs: from the web too (R6-S1)
 INTERACTIVE = {"console", "restore-model", "restore-project"}     # ask as they go: in the Console only
 FOLLOWS = {"logs", "debug"}                       # keep going until stopped: the page offers Stop
 STOPPABLE = FOLLOWS | {"status", "diag", "test", "backups", "restores", "databases", "footprint", "url", "logins", "services", "help", "import",
@@ -44,6 +44,8 @@ HOST_WHY = {
     "persist": "On the web use System Admin > Persist: the same list, with Delete beside each item (R2.26).",
     "dr-pack": "It writes the DR pack into a folder on the machine itself, to take away from it.",
     "drill": "The restore drill shuts this installation down and builds a copy from GitHub: run dr/eax-drill on the machine itself.",
+    "release-pack": "A release pack is several GB of files and images in a folder on the machine itself (D1196): run it there.",
+    "update-here": "It runs the updater on the Windows machine itself, in its PowerShell window (D1197): run eax update there.",
 }
 
 
@@ -60,7 +62,8 @@ LAB_OFF = {
     "check-backup": "backups", "delete-backup": "backups", "stop-backup": "backups",
     "restore": "restores", "restore-app": "restores", "restore-model": "restores", "restore-project": "restores",
     "drill": "restore drills", "dr-pack": "disaster recovery", "standby": "disaster recovery",
-    "update": "updates", "upgrade": "upgrades", "rollback": "updates",
+    "update": "updates", "upgrade": "upgrades", "rollback": "updates", "update-here": "updates",
+    "release-pack": "release packs",
     "test": "the self-test", "sonar": "SonarQube", "jenkins": "Jenkins",
 }
 LAB_OFF_SUB = {("secrets", "rotate"): "password rotation", ("secrets", "schedule"): "password rotation",
@@ -224,6 +227,7 @@ OVERRIDES = {
              {"key": "--no-sonar", "type": "flag", "required": False},      # full without the SonarQube scan (D823)
              {"key": "--no-dr", "type": "flag", "required": False},         # full without the DR drill (R9.10)
              {"key": "--risky", "type": "flag", "required": False},         # full with the risky suite (D927)
+             {"key": "--failed/--new", "type": "flags", "choices": ["--failed", "--new"], "required": False},   # full: only what failed or is new (D1209)
              {"key": "--film", "type": "flag", "required": False},          # the tutorials filmed, only when asked (D1133)
              {"key": "--keep/--open/--reset", "type": "flags", "choices": ["--keep", "--open", "--reset"], "required": False},   # sonar (R8, D805)
              {"key": "--confirm", "type": "flag-value", "flags": ["--confirm"], "required": False, "placeholder": "installation name"}],

@@ -40,8 +40,10 @@ MORE = (("cases", "backup and restore cases", "backup-cases-", "Backup and resto
         ("mirror", "site mirror test", "site-mirror-", "Site mirror"),
         ("commands", "every safe eax command", "commands-", "Every safe eax command"),
         ("ocr", "OCR test", "ocr-", "OCR"),                     # owner, 1 Dec 2026, 20:00: "add ocr to full test" (D1057)
-        ("release", "release test", "release-", "Release test"),
-        ("upgrade", "upgrade test", "upgrade-test-", "Upgrade test"))
+        ("release", "release test", "release-2", "Release test"),   # release-<time>, not release-pack-test- (D1196)
+        ("upgrade", "upgrade test", "upgrade-test-", "Upgrade test"),
+        ("packs", "release pack test", "release-pack-test-", "Release packs"),        # D1196
+        ("lifecycle", "lifecycle test", "lifecycle-", "Lifecycle: backups, restores, DR and upgrades"))   # D1198
 KINDS.update({title: kind for kind, title, _p, _c in MORE})
 
 
@@ -105,7 +107,10 @@ def part_summary(folder: Path, kind: str, title: str) -> dict:
     return {"kind": kind, "title": title, "folder": folder.name, "passed": passed, "counts": counts,
             "skipped": str(r.get("skipped") or ""),
             "failures": [n[:200] for o, n in rows if o == "failed"][:10],
-            "warnings": [n[:200] for o, n in rows if o == "warning"][:10]}
+            "warnings": [n[:200] for o, n in rows if o == "warning"][:10],
+            # the upgrade test's paths, from the last three releases (D1194): [{from, how, route, passed}]
+            "upgrades": [u for u in r.get("upgrades") or [] if isinstance(u, dict)][:20],
+            "upgraded_to": str(r.get("to") or "") if r.get("upgrades") else ""}
 
 
 def _word_char(ch: str) -> bool:
@@ -236,9 +241,12 @@ def _newest(tests: Path, match, since: float) -> Path | None:
 
 
 def gather(tests: Path, since: float, steps: list[tuple[str, bool, str]], *, version: str = "", by: str = "",
-           now: float | None = None, times: dict | None = None) -> dict:
-    """The full test's summary from each step's own files (pure but for reading them)."""
+           now: float | None = None, times: dict | None = None, sonar_since: float | None = None,
+           resources: dict | None = None) -> dict:
+    """The full test's summary from each step's own files (pure but for reading them). sonar_since: when the SonarQube
+    scan began, when clean-restart-full-test made it before EA Explorer started (D1232), before the test itself began."""
     now = now or time.time()
+    sonar_from = (sonar_since - 60) if sonar_since else since - 60
     since = since - 60                                  # a folder named a moment before the clock was read
     out: dict = {"folder": "full-" + time.strftime("%Y%m%dT%H%M%SZ", time.gmtime(now)), "version": version, "by": by,
                  "started_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(since + 60)),
@@ -247,6 +255,8 @@ def gather(tests: Path, since: float, steps: list[tuple[str, bool, str]], *, ver
                  "passed": all(p for _t, p, _w in steps),
                  "steps": [{"title": t, "passed": p, "why": w, "kind": KINDS.get(t, "")} for t, p, w in steps],
                  "details": []}
+    if resources:                                       # memory and CPU through the run (D1233)
+        out["resources"] = resources
     dev = _newest(tests, lambda p: p.is_file() and p.name.startswith("dev-check-") and p.suffix == ".json", since)
     if dev:
         d = _json(dev) or {}
@@ -280,7 +290,7 @@ def gather(tests: Path, since: float, steps: list[tuple[str, bool, str]], *, ver
                          "failures": [str(c.get("name") or c.get("check") or "")[:160] for c in checks
                                       if isinstance(c, dict) and c.get("ok") is False][:10]}
         out["details"].append(br.name)
-    sq = _newest(tests, lambda p: p.is_dir() and p.name.startswith("sonar-"), since)
+    sq = _newest(tests, lambda p: p.is_dir() and p.name.startswith("sonar-"), min(since, sonar_from))
     if sq:
         s = _json(sq / "summary.json") or {}
         out["sonar"] = {"folder": sq.name, **{k: s.get(k) for k in ("passed", "to_fix", "issues", "hotspots", "accepted",
@@ -645,8 +655,32 @@ def more_card(m: dict, step: dict | None) -> str:
     body = (f"<p>{html.escape(m['skipped'])}</p>" if m.get("skipped") else
             f'<p class="big">{c.get("passed", 0)} passed · {c.get("failed", 0)} failed · {c.get("warning", 0)} warnings'
             f' · {c.get("skipped", 0)} skipped</p>')
-    return (f'<section class="card"><h2>{html.escape(str(m.get("title")))} {state}</h2>{body}{lists}'
+    return (f'<section class="card"><h2>{html.escape(str(m.get("title")))} {state}</h2>{body}{upgrades_table(m)}{lists}'
             f'<p>{_link(f"../{m.get("folder")}/report.md", "The whole report")}</p></section>')
+
+
+def upgrades_table(m: dict) -> str:
+    """The upgrade test's paths, one row each: from which release, how, the route and the result (D1194; owner, 14 Dec
+    2026, 17:04: "Ensure both the command line and the website tests show that last 3 release upgrades were tested")."""
+    ups = m.get("upgrades") or []
+    if not ups:
+        return ""
+    froms = ", ".join(dict.fromkeys(str(u.get("from")) for u in ups))
+    rows = "".join(f"<tr><td>{html.escape(str(u.get('from')))}</td><td>{html.escape(str(u.get('how')))}</td>"
+                   f"<td>{html.escape(str(u.get('route')))}</td><td>{_state(u.get('passed'))}</td></tr>" for u in ups)
+    return (f"<h3>The upgrades proved: to {html.escape(str(m.get('upgraded_to') or 'this release'))}, from "
+            f"{html.escape(froms)}</h3><table><tr><th>From</th><th>How</th><th>Route</th><th>Result</th></tr>{rows}</table>")
+
+
+def upgrades_lines(s: dict) -> list[str]:
+    """The same for the console (D1194)."""
+    part = next((m for m in s.get("more") or [] if m.get("upgrades")), None)
+    if not part:
+        return []
+    ups, to = part["upgrades"], part.get("upgraded_to") or "this release"
+    return ["", f"The upgrades proved: to {to}, from {', '.join(dict.fromkeys(str(u.get('from')) for u in ups))}"] + \
+        [f"  {'passed' if u.get('passed') else 'FAILED':6}  {u.get('from')} to {to}, {u.get('how')}: {u.get('route')}"
+         for u in ups]
 
 
 CSS = """body{font-family:system-ui,Segoe UI,Arial,sans-serif;margin:24px;color:#1f2328;background:#f6f8fa}
@@ -811,6 +845,10 @@ def console(s: dict, failures_file: str = "") -> list[str]:
             out.append("  " + screens)
     else:
         out.append("  no coverage figures were found (the self-test did not run, or did not measure)")
+    out += upgrades_lines(s)
+    from .resource_watch import lines as resource_lines
+    if s.get("resources"):
+        out += resource_lines(s["resources"])
     if failures_file:
         out += ["", f"What failed, with where its logs are: {failures_file}"]
     return out
@@ -871,6 +909,25 @@ def failures_md(s: dict, tests: Path) -> str:
     return "\n".join(lines).rstrip() + "\n"
 
 
+def resources_html(r: dict | None) -> str:
+    """Memory and CPU through the run (D1233): the whole run's peaks, then each step's."""
+    if not r:
+        return ""
+    from .resource_watch import gb
+    w = r["whole"]
+    head = (f'<h2>Memory and CPU</h2><p><b>Peak memory {gb(w["peak_memory_mb"])}</b> at {html.escape(w["peak_memory_at"])}'
+            + (f' (during {html.escape(w["peak_memory_step"])})' if w.get("peak_memory_step") else "")
+            + f' · the test container\'s peak {gb(w["test_peak_mb"])} · <b>peak CPU {w["peak_cpu"]}%</b> at '
+            f'{html.escape(w["peak_cpu_at"])}, average {w["average_cpu"]}%' + (f' of {w["cpus"]} CPUs' if w.get("cpus") else "")
+            + f'</p><p class="quiet">Every container on this computer (this installation, the test runner, SonarQube and '
+            f'the tests\' own copies), sampled every {w.get("every_seconds") or "?"} s: {w["samples"]} samples.</p>')
+    rows = "".join(f'<tr><td>{html.escape(x["title"])}</td><td>{gb(x["peak_memory_mb"])}</td><td>{gb(x["test_peak_mb"])}</td>'
+                   f'<td>{x["peak_cpu"]}%</td><td>{x["average_cpu"]}%</td></tr>' for x in r.get("steps") or [])
+    table = ('<table class="steps"><tr><th>Step</th><th>Peak memory</th><th>Test container</th><th>Peak CPU</th>'
+             f'<th>Average CPU</th></tr>{rows}</table>') if rows else ""
+    return head + table
+
+
 def page(s: dict) -> str:
     """The whole page."""
     rows, total = step_rows(s.get("steps") or [], s.get("began_local") or "", s.get("ended_local") or "", s.get("minutes"))
@@ -882,7 +939,8 @@ def page(s: dict) -> str:
             f'<h1>EA Explorer full test {_state(s.get("passed"))}</h1>'
             f'<p class="quiet">Version {html.escape(s.get("version") or "?")} · began {html.escape(s.get("started_at") or "")} · '
             f'ended {html.escape(s.get("finished_at") or "")}' + (f' · by {html.escape(s["by"])}' if s.get("by") else "")
-            + '</p><table class="steps">' + steps + '</table>' + where_it_stands(s) + '<div class="grid">' + "".join(cards(s))
+            + '</p><table class="steps">' + steps + '</table>' + resources_html(s.get("resources")) + where_it_stands(s)
+            + '<div class="grid">' + "".join(cards(s))
             + gaps_card(s.get("gaps")) + '</div>'
             '<p class="quiet">The figures on this page stay when the detailed files are deleted (eax test prune, or System '
             'admin &gt; Self-test &gt; History); its links then no longer open.</p></body></html>')

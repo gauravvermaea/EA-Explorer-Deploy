@@ -9,6 +9,10 @@ silent mode?"; D980).
      download).
   2. The deploy repository made by tools/deploy_repo.py into a folder beside this one (<this folder>-release-test),
      with a Docker project of its own (eaexplorer-release-test): it never shares a database with this installation.
+     Then the deploy repository's own files checked (D1200): every one of our images its compose file never builds nor
+     pulls by itself (pull_policy: never) is one its basic install pulls when the smoke test is asked for. The images
+     built here are all present, so the install alone would not show a missing one (the full test of 15 Dec 2026: the
+     test runner was not pulled, and only a site saw it); eax test release --published proves the pull itself.
   3. This installation stopped (its data kept: they share the ports).
   4. The basic install run there, silently, as a person's machine runs it: ea-explorer-basic.cmd /silent on Windows,
      ea-explorer-basic.sh --silent elsewhere: the settings, the images (found here, or pulled), the start and the
@@ -21,6 +25,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -66,6 +71,34 @@ def basic_command(folder: Path, windows: bool | None = None) -> list[str]:
     if windows:
         return ["cmd.exe", "/c", str(folder / "downloads" / "ea-explorer-basic.cmd"), "/silent", str(folder), "/test"]
     return ["bash", str(folder / "downloads" / "ea-explorer-basic.sh"), "--silent", str(folder), "--test"]   # the smoke test asked for (D1017)
+
+
+def never_pulled_by_compose(compose: str) -> set[str]:
+    """Our images the deploy repository's compose file neither builds nor pulls (pure): eax images pull must."""
+    return set(re.findall(r"image:\s*eaexplorer/(\w+):[^\n]*\n\s*pull_policy:\s*never", compose))
+
+
+def pulled_by_install(images_py: str, installer: str) -> set[str]:
+    """The images the basic install pulls when the smoke test is asked for (pure): eax images pull's list, and the
+    test runner when that install's pull with the smoke test asks for it (--with-tests)."""
+    m = re.search(r"^OURS\s*=\s*\[([^\]]*)\]", images_py, re.MULTILINE)
+    names = set(re.findall(r'"(\w+)"', m.group(1))) if m else set()
+    smoke = re.search(r"if \(\$RunSmoke\) \{ \"([^\"]*)\"", installer)        # the Windows install
+    pull = smoke.group(1) if smoke else next((ln for ln in installer.splitlines() if "images pull" in ln
+                                              and not ln.lstrip().startswith("#")), "")
+    return names | ({"testrunner"} if "--with-tests" in pull else set())
+
+
+def install_misses(f: Path, windows: bool | None = None) -> list[str]:
+    """Our images the installation's smoke test needs that its basic install would not pull (D1200), read from the
+    deploy repository made in f."""
+    windows = os.name == "nt" if windows is None else windows
+    installer = f / "downloads" / ("ea-explorer-basic.cmd" if windows else "ea-explorer-basic.sh")
+    texts = [(f / "docker-compose.yml"), (f / "eaxcli" / "images.py"), installer]
+    if not all(p.is_file() for p in texts):
+        return [f"{p.relative_to(f)} is not there" for p in texts if not p.is_file()]
+    compose, images_py, inst = (p.read_text(encoding="utf-8") for p in texts)
+    return sorted(never_pulled_by_compose(compose) - pulled_by_install(images_py, inst))
 
 
 def bake_command(names: list[str] = IMAGES) -> list[str]:
@@ -154,6 +187,21 @@ def _last(out: str) -> str:
     return lines[-1][-300:] if lines else "nothing printed"
 
 
+KEEP_STOPPED = "EAX_KEEP_STOPPED"     # set by the full test across the release, upgrade, pack and lifecycle tests (D1234)
+
+
+def start_again(t: Test, label: str, eax: list[str] | None = None) -> None:
+    """This installation started again after a test that stopped it; inside the full test (EAX_KEEP_STOPPED=1) left
+    stopped, since the next of these tests stops it again: the full test starts it once after the last (D1234; owner,
+    18 Dec 2026, 19:07: "Fix 1 and 2")."""
+    if os.environ.get(KEEP_STOPPED) == "1":
+        t.rec(f"{label}: left stopped for the next test; the full test starts it once after its last", None,
+              "not started here (D1234)")
+        return
+    code, out = t.sh("this installation started again", [*(eax or launcher()), "up", "--wait-all"], seconds=3600)
+    t.rec(label, code == 0, _last(out))
+
+
 def run(t: Test, ver: str) -> None:
     """Every step (see the module); this installation is started again whatever happens."""
     before: dict[str, str] = {}
@@ -185,6 +233,9 @@ def run(t: Test, ver: str) -> None:
         code, out = t.sh("the deploy repository", [sys.executable, str(ROOT / "tools" / "deploy_repo.py"), "--to", str(f)], seconds=600)
         if not t.rec("2 the deploy repository made by tools/deploy_repo.py", code == 0 and (f / "downloads").is_dir(), _last(out)):
             return
+        missing = install_misses(f)
+        t.rec("2 every image the installation's smoke test needs is one its basic install pulls (D1200)", not missing,
+              "" if not missing else "not pulled: " + ", ".join(missing))
         (f / "work").mkdir(exist_ok=True)
         (f / "work" / "compose-project").write_text(PROJECT + "\n", encoding="utf-8")
         # 3. this installation stopped
@@ -214,8 +265,7 @@ def run(t: Test, ver: str) -> None:
             for n, image_id in before.items():
                 t.sh("an image name put back", ["docker", "tag", image_id, f"eaexplorer/{n}:{ver}"], seconds=60)
         if stopped:
-            code, out = t.sh("this installation started again", [*launcher(), "up", "--wait-all"], seconds=3600)
-            t.rec("5 this installation started again", code == 0, _last(out))
+            start_again(t, "5 this installation started again", launcher())
 
 
 def report(t: Test) -> dict:
