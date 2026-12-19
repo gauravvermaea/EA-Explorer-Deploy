@@ -214,7 +214,7 @@ e2f62832a1223118  guides/setup/restores.md
 c00b208db2561c3a  guides/setup/switch-to-dr.md
 f754423d1ab9bc96  guides/setup/upgrades.md
 e6183412086c2554  guides/testing.md
-f17b15a1850b9e06  index.html
+cb013918b6f42a4b  index.html
 015167e7371f980d  install.sh
 ef2b0e3770e07f34  lab/README.md
 1da49e702a57819b  lab/start.sh
