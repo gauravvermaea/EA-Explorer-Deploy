@@ -1,56 +1,54 @@
-# EA Explorer 19.5.0
+# EA Explorer 19.6.0
 
-Release of 15 December 2026: **install and upgrade with no internet, updates on Windows, and backups, restores, DR and
-upgrades tested end to end**. Made on 15 Dec 2026.
+Release of 23 December 2026: **architecture trade-offs, models in XML, the security fixes and the EA capability
+project's questions**. Made on 23 Dec 2026, published before its full test (owner, 22 Dec 2026): what that test finds
+is fixed in the next release.
 
 ## What is new
 
-- **Release packs** (D1196): `eax release-pack make <version>` puts a published release whole in one folder (its files,
-  every image it runs, eax's Windows tools, a checksum for every file). `eax release-pack install <pack> --to <folder>`,
-  or the pack's own `install.ps1` / `install.sh`, installs it with nothing downloaded; `eax upgrade --pack <pack>`
-  upgrades to it the same way. The setup guide *Release packs*, and How do I pages for each.
-- **eax update on Windows** (D1197): the update now runs in the PowerShell window that asked for it (`eax update`,
-  `--retry` and `eax rollback`), with the same backup, steps and log. Before, it stopped at once on Windows.
-- **The smoke test on a release installation** (D1197): `eax test` now pulls the test runner on an installation made
-  from the deploy repository, and the basic installer pulls it when the smoke test is asked for (`/test`). Before, the
-  installer said *READY, but the smoke test failed* at once.
-- **The lifecycle test** (D1198): `eax test lifecycle`, part of `eax test full`: the newest release installed as a site
-  installs it, its DR pack, upgraded to this release, rolled back from the DR pack into a new folder, the old release's
-  backup on the new release, a full backup and restore, the backup cases, the DR drill and an update that cannot
-  happen, with eax commands only.
-- **The release pack test** (D1196): `eax test release-pack`, part of `eax test full`.
-- **The upgrade test** now also goes from the newest 18 to the latest, and pulls each older release's test runner first.
-- **Roles** (Release 19.7, tested with this release; D1247): the global role User is now called **Architect** (the
-  same rights; the Keycloak role eax-architect gives it too, beside eax-user). A new project role, **Project Manager**,
-  runs a project's plan, milestones and status, phases and steps, tasks and sprints, risks, stakeholders, organisation,
-  calendar, governance log, charter, people and sign-off, with no model or architecture content: they read the models
-  and change none, give or take away only Project Manager, Architect and Stakeholder, and never change their own roles.
-  The laptop's test user user_project_manager is Project Manager of the sample and demo projects.
-- **Put right** from the full test of 15 Dec 2026: a project kept on GitHub (EA Explorer Lite) comes back byte for byte
-  with the model backups inside it; four SonarQube findings; five functions said what they are for.
+- **Architecture trade-offs** (D1263): a Trade-offs tab in each project's Architecture group. Each trade-off has its
+  question, weighted criteria, options with their pros and cons scored against each criterion, links to the project's
+  vision, principles, requirements, asks and key questions, the option or options selected (each taken for some
+  criteria), why, and what the selection meets, partly meets and does not meet. Sent for sign-off through the
+  Governance log as an architecture decision record, with the project's signers and quorum; downloaded as a document.
+- **Models in XML** (Release 19.8, D1255): download and upload a model as XML on the model screens and through the
+  API: EA Explorer XML (everything a package holds), an ArchiMate 4 exchange format (a draft until The Open Group
+  publishes the official one), or a format your organisation adds (a Model Admin gives an XSD and two XSLTs). Every XML
+  file is checked against its XSD, with no DTDs, entities, files or network reached.
+- **The security fixes** (Release 19.9, D1264): every SQL statement in the code reviewed and listed with why it is
+  safe, and an injection test of the API in the full test; three more web security headers on the front door
+  (Permissions-Policy, Cross-Origin-Opener-Policy, Cross-Origin-Resource-Policy); a check that the application's own
+  database login cannot drop or change tables; XML read safely everywhere; every outside call with a time limit; errors
+  no longer passed over silently.
+- **The EA capability project** (D1262): the Establish EA capability kind of project suggests its key questions (what
+  the EA capability supports, which capabilities it covers, the kind of team, how success is measured), and the
+  project's home warns while they are not accepted.
+- **Sample projects at each stage** (D1251): five laptop sample projects, from just started to closed, each run to
+  its stage by its Project Manager.
+- **Put right** from the full tests of 19 and 20 Dec 2026 (D1248 to D1250, D1252 to D1254, D1257 to D1261): the
+  upgrade test keeps an installation's reports when a step fails, goes on when only a smoke test fails, says which
+  upgrade it is testing and no longer goes back from a DR pack; the updater on older releases with switched-off
+  services; a test that dies leaves nothing running in the way.
+- **TOGAF and ArchiMate books, and other reference material** (D1269): the Reference library uploads your licensed
+  TOGAF books (Standards/TOGAF), ArchiMate books (Standards/ArchiMate), your guides and any other reference material,
+  each as a zip or a whole folder, its folders kept and every file searchable. The books stay in your installation,
+  tagged Licensed copy and kept from AI unless your licence allows it. A big folder is sent in parts by itself.
+- **Report screens proven on known data** (D1267): 25 more API scenarios (AS-148 to AS-172) check the KPIs, the tree,
+  the views, the heat map, the value stream map, the roadmap and the designer's preview; the heat map no longer colours
+  a cleared value.
+- **The EA capability sample** (D1268) holds its twelve suggested key questions in their different states, and the
+  Release 20 demos are written as stories (in the owner's video tooling, not in the product).
+- **Industry packs from GitHub**: the Electricity starter pack (D1265) is offered by Check for packs, with its book,
+  workbook and reference model; it needs no release.
 
 ## Before you update
 
-- A full EA Explorer upgrades from 19.0.2, backed up first (`eax upgrade`, the deploy page's Upgrade tile). The
-  database gains the virus scans' table (D1236) and the Project Manager role (D1247), besides the version.
-- **On Windows, from 19.0.2 or older**: that release's `eax update` cannot run the updater on Windows, so update with
-  this release's updater, in PowerShell (your installation's folder for C:\EA-Explorer):
-
-  ```powershell
-  cd C:\EA-Explorer
-  git fetch --depth 1 origin tag v19.5.0
-  New-Item -ItemType Directory -Force work\next | Out-Null
-  git archive -o work\next\eaxcli.tar v19.5.0 eaxcli
-  tar -xf work\next\eaxcli.tar -C work\next
-  $env:UV_PYTHON_INSTALL_DIR = "$PWD\work\tools\python"
-  .\work\tools\uv.exe run --no-project --python 3.12 work\next\eaxcli\hostupdate.py --bootstrap --to 19.5.0 --root $PWD
-  ```
-
-  It takes the same full backup and runs the same steps as `eax update`; its log is in work\updates.
-
-  From 19.5.0 on, `eax update` and `eax upgrade` work on Windows as on Linux.
+- A full EA Explorer upgrades from 19.5.0, backed up first (`eax upgrade`, the deploy page's Upgrade tile). The
+  database gains the trade-offs' tables (0153), the XML formats' table (0154) and the EA capability questions (0152),
+  besides the version.
+- The API image now includes lxml (for the XML formats): the upgrade pulls the new images.
 - EA Explorer Lite: download it again from this release's page or the deploy page's EA Explorer Lite tile.
 
 ## Decisions
 
-D1196 to D1198, D1236 and D1247 (docs/decisions.md).
+D1248 to D1269 (docs/decisions.md).

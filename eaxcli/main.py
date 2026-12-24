@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import os
 import shutil
 import sys
@@ -254,11 +255,9 @@ def cleanup(options: list[str]) -> None:
         say("Nothing deleted.")
         return
     if (WORK / "jenkins" / "agent.pid").exists():   # the Jenkins agent holds its log open in work/logs (18 Nov 2026)
-        try:
+        with contextlib.suppress(Exception):  # noqa: BLE001 - never stops the cleanup
             from . import jenkins
             say(jenkins.stop_agent())
-        except Exception:  # noqa: BLE001 - never stops the cleanup
-            pass
     try:                                   # the logs first, where no reset deletes them (R2.30)
         from . import logkeep
         base = logkeep.folder(WORK.parent)
@@ -266,6 +265,9 @@ def cleanup(options: list[str]) -> None:
         say(f"Logs backed up first: {logkeep.kept_backups(base) / out['file']}")
         logkeep.clear(base)                # then cleaned too (R5.6: "Logs get cleaned in clean-run"); the backup stays
         say("The container logs and the web log are deleted (the backup above keeps them).")
+        kept = logkeep.keep_tests(base, WORK / "tests", "before-cleanup")    # the last 3 runs' test reports (D1258)
+        if kept["folder"]:
+            say(f"The test reports kept: {logkeep.kept_backups(base) / kept['folder']}")
     except Exception as exc:  # noqa: BLE001 - a log backup never stops the cleanup
         say(f"The logs could not be backed up first: {exc}", "yellow")
     if ENV_FILE.exists():
@@ -370,7 +372,13 @@ def before_full_up(rest: list[str], to_file: bool = False) -> None:
     with nothing of EA Explorer running. The Python form keeps the scan's result in its environment for test full; the
     launchers (eax.ps1 and eax.sh), which run the clean restart's steps themselves, call this as `before-full-up` and
     read it from work/sonar-before (to_file), which they delete once read (D1238; owner, 18 Dec 2026, 20:07: "it looks
-    like its starting eax and not first running sonar")."""
+    like its starting eax and not first running sonar"). First, a test installation left running by a test that did not
+    finish is removed: it holds this installation's ports (D1258)."""
+    try:
+        from . import test_leftovers
+        test_leftovers.remove(ROOT, say=say)
+    except Exception as exc:  # noqa: BLE001 - never stops the full test: up says what holds the port
+        say(f"Test installations left running could not be looked for: {exc}", "yellow")
     if "--no-coverage" in rest:
         stack.coverage_refused(True)
     else:
@@ -591,10 +599,8 @@ def init(rest: list[str]) -> None:
         ENV_FILE.chmod(0o600)
     except OSError:
         pass
-    try:
+    with contextlib.suppress(Exception):  # noqa: BLE001 - remembering the choice is a convenience
         P.write_json(P.folder() / "auth.json", {"mode": mode})
-    except Exception:  # noqa: BLE001 - remembering the choice is a convenience
-        pass
     say(f"Created {ENV_REL} ({kind_}) from deploy/templates/eaexplorer.{kind_}.env; the services sign in with "
         f"{'certificates' if mode == 'certificate' else 'passwords'} ({how}; {EAX} init --certificate or --password to choose).")
     if kind_ == "lite":

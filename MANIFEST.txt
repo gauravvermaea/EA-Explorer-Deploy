@@ -1,4 +1,4 @@
-# The files tools/deploy_repo.py made, from EA Explorer 19.5.0 (https://github.com/gauravvermaea/EA-Explorer).
+# The files tools/deploy_repo.py made, from EA Explorer 19.6.0 (https://github.com/gauravvermaea/EA-Explorer).
 # Change them there; a file not listed here (.git, LICENSE) is this repository's own.
 2e83fff124d03146  .devcontainer/lab/devcontainer.json
 28316fb855cf6d74  .gitattributes
@@ -7,10 +7,10 @@
 e3b0c44298fc1c14  .nojekyll
 c6c6c878cbee95ba  AGENTS.md
 7671308cf3ebb8b9  CLAUDE.md
-205c3b12269de78d  README.md
-9b2b0f76e0e1e1d8  cloud/eax_cloud.py
-158c076dda1fecb4  cloud/proxy/templates/default.conf.template
-8ec36d64b170b435  cloud/services.json
+0c87dd68d6746e20  README.md
+d1c3c64ecd0c30a6  cloud/eax_cloud.py
+671b35c4d4ca59ed  cloud/proxy/templates/default.conf.template
+d67a33ca300bc546  cloud/services.json
 c577a84d518a644d  cloud/terraform/aws/main.tf
 631e64fe224027a5  cloud/terraform/aws/outputs.tf
 a1cc610cd50f11f0  cloud/terraform/aws/variables.tf
@@ -71,7 +71,7 @@ a349d852a0710353  deploy/postgres/start/db-start.sh
 66f2e7f05a44188b  deploy/proxy/static/eax-maintenance.json
 3b0f7625a77c8811  deploy/proxy/static/eax-unavailable-operations.json
 3407134195f87b84  deploy/proxy/static/eax-unavailable-personal.json
-3cd197fcddbc25be  deploy/proxy/templates/default.conf.template
+8df4e04afb7ea62d  deploy/proxy/templates/default.conf.template
 b119b9d064ec1a04  deploy/samples/README.md
 1097072d0798fe81  deploy/samples/cmdb-applications.csv
 58f1219f180f7c0b  deploy/secrets/README.md
@@ -85,14 +85,14 @@ dad84f6205d4d6b3  deploy/superset/eax_import_reports.py
 317741fc942250fe  deploy/superset/reports-start.sh
 7346aef4d97bed3c  deploy/superset/superset-init.sh
 f0174210496de5d0  deploy/superset/superset_config.py
-0c2af3b58849bfd5  deploy/templates/eaexplorer.lab.env
-e3a1928af24c09b2  deploy/templates/eaexplorer.laptop.env
-4861f1181e1a5c20  deploy/templates/eaexplorer.lite.env
-7b09c5744f00f6c0  deploy/templates/eaexplorer.server.env
+7770f35fc70245f4  deploy/templates/eaexplorer.lab.env
+c198f09a36858a00  deploy/templates/eaexplorer.laptop.env
+d9676f4b722e3a51  deploy/templates/eaexplorer.lite.env
+7237a1068fc2bcfa  deploy/templates/eaexplorer.server.env
 9887659c01327f8d  docker-compose.yml
-daa9db9b752721e3  downloads/ea-explorer-basic.cmd
-3a4b95ad79add21e  downloads/ea-explorer-basic.sh
-0c71447e27134dc3  downloads/ea-explorer-lite.cmd
+29cf27855d291b97  downloads/ea-explorer-basic.cmd
+1a99c7cb8f61af82  downloads/ea-explorer-basic.sh
+24d54f267281bfd6  downloads/ea-explorer-lite.cmd
 a664f58e01bb4387  dr/README.md
 dd44c60c1a86fc68  dr/dr-common.ps1
 bde17980b95cb00d  dr/dr-common.sh
@@ -149,14 +149,14 @@ f19dd8cf9a41badf  eaxcli/hostupdate.py
 95a065b809c05ad9  eaxcli/jenkins_test.py
 9abd048ff4ff806b  eaxcli/jobs_cli.py
 308f22d97f0fe914  eaxcli/lifecycle_test.py
-64e6bd0115ebe446  eaxcli/logkeep.py
-735b65cee889e698  eaxcli/logs_cli.py
-de8728b9d4a6da88  eaxcli/main.py
-2b84c10422c78712  eaxcli/measure.py
+72a43df35323f178  eaxcli/logkeep.py
+ed232b4bf168b368  eaxcli/logs_cli.py
+793c029f7cc42b20  eaxcli/main.py
+2a3c11f60f4d5e3e  eaxcli/measure.py
 c0d4c8869fe83a9a  eaxcli/menu.py
 b5c226716f08dadc  eaxcli/ocr_test.py
 ab8871ac095ed228  eaxcli/optimise_cli.py
-ba6110458b983b2d  eaxcli/packs.py
+1fa4f13490a4647b  eaxcli/packs.py
 89772628d4e2f19b  eaxcli/persist.py
 842a9977a9fd791b  eaxcli/persist_cli.py
 9d0dc2c2c6c9c963  eaxcli/preflight.py
@@ -167,7 +167,7 @@ a77065cb42916672  eaxcli/releasepack.py
 c5cc98a398549ca8  eaxcli/releases.py
 166e7bfdd33b6a6f  eaxcli/remote_test.py
 3f28009dab8fa988  eaxcli/reset_survival.py
-cd4224d80c26ccf0  eaxcli/resource_watch.py
+a71ecab864ffc0dd  eaxcli/resource_watch.py
 a464714f98fe833d  eaxcli/schedule_cli.py
 d7647b7c439bc5bb  eaxcli/schedules.py
 0d226e0f302409a3  eaxcli/screen.py
@@ -181,11 +181,12 @@ ac1704df24833b45  eaxcli/setup.py
 4e826be3314e3279  eaxcli/sonar.py
 5530317632d424f4  eaxcli/stack.py
 b43c9eeefb15ac44  eaxcli/sync_demo.py
-432c32b0bc3d4c94  eaxcli/sync_sim.py
+3727f1198f1b5c83  eaxcli/sync_sim.py
+74ed1c8192ab1d00  eaxcli/test_leftovers.py
 8f04d8d5f7443fe7  eaxcli/ticket_cli.py
-6bcf481662a84419  eaxcli/updater.py
+3cbb7a63c6c4202d  eaxcli/updater.py
 21293bc434bac274  eaxcli/upgrade.py
-8ddc0ccdffa264ec  eaxcli/upgrade_test.py
+979b184ec4201968  eaxcli/upgrade_test.py
 50ef2e9d119cabf3  eaxcli/webconsole.py
 b6b94175ddfb2099  eaxpy.cmd
 a69461584e7b949e  eaxpy.ps1
@@ -194,8 +195,8 @@ b7711cbc5035fb23  eaxpy.py
 8d750f17495bdcc7  googlef48bec6a2e459c79.html
 eeb1c55c45b32320  guides/backups-and-dr.md
 75bf1a8cb2df6bd0  guides/cloud.md
-ff9bb2c7222ecfd6  guides/deploy.md
-90c05e6532cc6e19  guides/images.md
+e058db8f9f75c9e0  guides/deploy.md
+2f0e700107957f06  guides/images.md
 b1971ceaacdd07ca  guides/jenkins.md
 8c20ac0c6933e0a0  guides/passwords.md
 e7cd176b2c151f5c  guides/setup/README.md
@@ -223,8 +224,8 @@ e2f62832a1223118  guides/setup/restores.md
 c00b208db2561c3a  guides/setup/switch-to-dr.md
 c2158d9f021322fe  guides/setup/upgrades.md
 e6183412086c2554  guides/testing.md
-f680d0e99cfb51e7  index.html
-926059dee95bd26c  install.sh
+27a829fe762d702d  index.html
+d5f8b6ea3ca8b677  install.sh
 ef2b0e3770e07f34  lab/README.md
 1da49e702a57819b  lab/start.sh
 3e16901375b8a1e4  library/templates/own/README.md
@@ -255,7 +256,7 @@ f6bb07c02a55ff77  manual-tests/07-upgrade/STEPS.md
 e75766e4c64c05a0  manual-tests/08-cloud/protea-claims-model.zip
 1a3023f437b56102  manual-tests/09-deploy-page/STEPS.md
 11937e33a6348364  manual-tests/10-website-and-search/STEPS.md
-901175431b58ed0d  manual-tests/11-other-manual-checks/STEPS.md
+aebe0a72ee80df6a  manual-tests/11-other-manual-checks/STEPS.md
 e75766e4c64c05a0  manual-tests/11-other-manual-checks/protea-claims-model.zip
 d4d59e0ac0904b8e  manual-tests/12-workflows/STEPS.md
 e75766e4c64c05a0  manual-tests/12-workflows/protea-claims-model.zip
@@ -264,8 +265,8 @@ e75766e4c64c05a0  manual-tests/13-how-do-i-by-hand/protea-claims-model.zip
 7ded005f9650955e  manual-tests/14-changes-for-everyone/STEPS.md
 e75766e4c64c05a0  manual-tests/14-changes-for-everyone/protea-claims-model.zip
 18fc381f1d5d4783  manual-tests/README.md
-0359633363fe7d20  manual-tests/cases.json
-cbc27015316bdf16  manual-tests/cases.py
-4ac0d84e045df3ba  releases/LATEST.md
-6721344de999ea0a  services/api/version.toml
+e052c6cbd6e7d68f  manual-tests/cases.json
+0fa483976299c4ca  manual-tests/cases.py
+1a34740747d06b45  releases/LATEST.md
+b0e762809dfeedc4  services/api/version.toml
 30d86fce2d715469  sitemap.xml
